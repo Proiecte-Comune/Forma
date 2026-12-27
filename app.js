@@ -6,17 +6,44 @@ let restInterval = null;
 const getEx = id => state.exercises.find(e => e.id === id) || state.exercises[0];
 const fmtTime = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
+function getRomaniaNowParts() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Bucharest',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'numeric',
+    hour: 'numeric',
+    hour12: false
+  }).formatToParts(new Date());
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    weekday: dayMap[map.weekday] ?? new Date().getDay(),
+    day: parseInt(map.day, 10),
+    month: parseInt(map.month, 10) - 1,
+    hour: parseInt(map.hour, 10) % 24
+  };
+}
+
 function getTodayLabel() {
-  const now = new Date();
+  const { day, month } = getRomaniaNowParts();
   const months = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${String(now.getDate()).padStart(2, '0')} ${months[now.getMonth()]}`;
+  return `${String(day).padStart(2, '0')} ${months[month]}`;
 }
 
 function getHeaderDateLabel() {
-  const now = new Date();
+  const { weekday, day, month } = getRomaniaNowParts();
   const days = ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'];
   const months = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
-  return `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+  return `${days[weekday]}, ${day} ${months[month]}`;
+}
+
+function getHeaderGreeting() {
+  const { hour } = getRomaniaNowParts();
+  if (hour >= 5 && hour < 12) return 'Bună dimineața';
+  if (hour >= 12 && hour < 18) return 'Bună ziua';
+  return 'Bună seara';
 }
 
 function showToast(msg) {
@@ -190,12 +217,116 @@ function render() {
 
   const root = document.getElementById('viewRoot');
   root.className = 'view-enter';
-  if (state.tab === 'home') root.innerHTML = renderHome();
+  if (state.tab === 'home') {
+    root.innerHTML = renderHome();
+    initHomeSlideToStart();
+  }
   else if (state.tab === 'routines') root.innerHTML = renderRoutines();
   else if (state.tab === 'stats') root.innerHTML = renderStats();
   else if (state.tab === 'body') root.innerHTML = renderBody();
 
   updateMiniLiveBar();
+}
+
+function initHomeSlideToStart() {
+  const track = document.getElementById('homeSlideStart');
+  const thumb = document.getElementById('homeSlideThumb');
+  const fill = document.getElementById('homeSlideFill');
+  const label = document.getElementById('homeSlideLabel');
+  const chevrons = document.getElementById('homeSlideChevrons');
+  const icon = document.getElementById('homeSlideIcon');
+  if (!track || !thumb || !fill || !label) return;
+
+  let dragging = false;
+  let completed = false;
+  let startX = 0;
+  let currentX = 0;
+  const pad = 6;
+
+  function getMaxX() {
+    return Math.max(0, track.clientWidth - thumb.offsetWidth - pad * 2);
+  }
+
+  function applyPos(x) {
+    const maxX = getMaxX();
+    const clamped = Math.max(0, Math.min(maxX, x));
+    currentX = clamped;
+    const pct = maxX > 0 ? clamped / maxX : 0;
+    thumb.style.transform = `translateX(${clamped}px)`;
+    fill.style.width = `${clamped + thumb.offsetWidth + pad}px`;
+    label.style.opacity = `${Math.max(0, 1 - pct * 1.45)}`;
+    if (chevrons) chevrons.style.opacity = `${Math.max(0, 1 - pct * 2)}`;
+    track.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+  }
+
+  function resetSlider() {
+    completed = false;
+    dragging = false;
+    track.classList.remove('is-dragging', 'is-complete');
+    thumb.style.transform = 'translateX(0px)';
+    fill.style.width = '0px';
+    label.style.opacity = '1';
+    if (chevrons) chevrons.style.opacity = '1';
+    track.setAttribute('aria-valuenow', '0');
+    if (icon) icon.innerHTML = '<path d="M7 4v16l13-8L7 4z"/>';
+  }
+
+  function launchWorkout() {
+    completed = true;
+    dragging = false;
+    const maxX = getMaxX();
+    track.classList.remove('is-dragging');
+    track.classList.add('is-complete');
+    applyPos(maxX);
+    if (icon) {
+      icon.innerHTML = '<path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    setTimeout(() => {
+      const ov = document.getElementById('liveOverlay');
+      if (ov) {
+        ov.classList.remove('live-launch-anim');
+        void ov.offsetWidth;
+        ov.classList.add('live-launch-anim');
+      }
+      openLiveWorkout(state.selectedSplitIndex);
+      setTimeout(resetSlider, 320);
+    }, 170);
+  }
+
+  track.addEventListener('pointerdown', (e) => {
+    if (completed) return;
+    dragging = true;
+    startX = e.clientX - currentX;
+    track.classList.add('is-dragging');
+    if (track.setPointerCapture) {
+      try { track.setPointerCapture(e.pointerId); } catch {}
+    }
+  });
+
+  track.addEventListener('pointermove', (e) => {
+    if (!dragging || completed) return;
+    const nextX = e.clientX - startX;
+    applyPos(nextX);
+    const maxX = getMaxX();
+    if (maxX > 0 && currentX >= maxX * 0.78) {
+      launchWorkout();
+    }
+  });
+
+  function endDrag() {
+    if (!dragging || completed) return;
+    dragging = false;
+    track.classList.remove('is-dragging');
+    const maxX = getMaxX();
+    if (maxX > 0 && currentX >= maxX * 0.78) {
+      launchWorkout();
+    } else {
+      applyPos(0);
+    }
+  }
+
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
 }
 
 // =========================================================
@@ -207,35 +338,134 @@ function renderHome() {
   const streak = isEmpty ? 0 : state.streakDays;
   const activeCount = isEmpty ? 0 : state.heatmap.filter(Boolean).length;
   const goalPct = isEmpty ? 0 : Math.min(100, Math.round((activeCount / 20) * 100));
-  const exNames = split.exercises.slice(0, 4).map(e => getEx(e.exId).name).join(' · ');
+  const heroExId = split.exercises[0] ? split.exercises[0].exId : 'bench';
+  const heroImg = getExerciseImage(heroExId);
 
   return `
-    <header class="flex items-start justify-between pt-1 pb-4">
-      <div>
+    <header class="flex items-center justify-between gap-3 pt-1 pb-4">
+      <div class="min-w-0">
         <div class="kicker mb-1">${getHeaderDateLabel()}</div>
-        <h1 class="title-xl">Bună<br/>dimineața</h1>
+        <h1 class="text-[28px] leading-tight font-semibold tracking-tight whitespace-nowrap" style="color: var(--ink-1);">${getHeaderGreeting()}</h1>
       </div>
-      <div class="flex flex-col items-end gap-2 pt-0.5">
-        <button onclick="openSettingsSheet()" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: var(--surface-1); border: 1px solid var(--hairline); color: var(--ink-2);" aria-label="Setări">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.2.6.75 1 1.51 1H21a2 2 0 010 4h-.09c-.76 0-1.31.4-1.51 1z"/></svg>
-        </button>
-        <div class="px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium tabular" style="background: var(--surface-1); border: 1px solid var(--hairline); color: var(--sand);">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12.7 2.2c.2 3.1-1.7 5-3.2 6.8C7.6 11.2 6 13.1 6 16a6 6 0 0012 0c0-2.6-1.4-4.7-2.6-6.2-.2 1.2-.9 2-1.9 2.3.5-2.7-.2-6.5-.8-9.9z"/></svg>
-          ${streak} zile
-        </div>
-      </div>
+      <button onclick="openSettingsSheet()" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 pressable" style="background: var(--surface-1); border: 1px solid var(--hairline); color: var(--ink-2);" aria-label="Setări">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.2.6.75 1 1.51 1H21a2 2 0 010 4h-.09c-.76 0-1.31.4-1.51 1z"/></svg>
+      </button>
     </header>
 
-    <section class="p-3 rounded-[24px] mb-3.5" style="background: var(--surface-1); border: 1px solid var(--hairline);">
-      <div class="grid grid-cols-7 gap-1 items-center">
+    <!-- Sleek Pill-Column Weekly Plan -->
+    <section class="mb-4">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <span class="text-[15px] font-semibold tracking-tight" style="color: var(--ink-1);">Plan săptămânal</span>
+        <button onclick="navigate('routines')" class="text-xs font-medium pressable" style="color: var(--ink-3);">Programe ›</button>
+      </div>
+      <div class="grid grid-cols-7 gap-1.5">
         ${DAYS.map((d, i) => {
           const sel = i === state.selectedDayIndex;
           const trained = !isEmpty && d.done;
           return `
-            <button onclick="state.selectedDayIndex=${i}; saveState(); render();" class="flex flex-col items-center gap-1.5 py-1.5 rounded-2xl pressable" style="background:${sel ? 'var(--sand-dim)' : 'transparent'};">
-              <span class="text-[11px] font-medium" style="color:${sel ? 'var(--sand)' : 'var(--ink-3)'};">${d.label}</span>
-              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold tabular" style="background:${trained ? 'var(--sand)' : (sel ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)')}; color:${trained ? 'var(--sand-text)' : (sel ? 'var(--sand)' : 'var(--ink-2)')}; border:1px solid ${sel && !trained ? 'rgba(230,217,197,0.45)' : 'transparent'};">
-                ${trained ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>` : d.num}
+            <button onclick="state.selectedDayIndex=${i}; saveState(); render();"
+              class="flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-full pressable transition-all"
+              style="background:${sel ? 'var(--sand-dim)' : 'var(--surface-1)'}; border:1px solid ${sel ? 'rgba(230,217,197,0.5)' : 'var(--hairline)'};">
+              <span class="text-[10.5px] font-medium" style="color:${sel ? 'var(--sand)' : 'var(--ink-3)'};">${d.label}</span>
+              <span class="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-semibold tabular"
+                style="background:${trained ? 'var(--sand)' : 'transparent'}; color:${trained ? 'var(--sand-text)' : (sel ? 'var(--ink-1)' : 'var(--ink-2)')};">
+                ${trained ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>` : d.num}
+              </span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </section>
+
+    <!-- Hero Photographic Workout Card with Slide-to-Start & Next -->
+    <section class="relative rounded-[28px] overflow-hidden mb-4" style="min-height: 312px; border: 1px solid var(--hairline-strong); background: var(--surface-1);">
+      <img src="${heroImg}" alt="${split.name}"
+        onerror="this.onerror=null; this.src='assets/hero-upper.jpg';"
+        class="absolute inset-0 w-full h-full object-cover"
+        style="object-position: 50% 44%; filter: contrast(1.06) brightness(0.84);" />
+      <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.42) 0%, rgba(8,8,10,0.06) 28%, rgba(8,8,10,0.28) 54%, rgba(8,8,10,0.88) 82%, rgba(8,8,10,0.98) 100%);"></div>
+
+      <div class="relative z-10 p-4 flex flex-col justify-between" style="min-height: 312px;">
+        <div class="flex items-start justify-between gap-2">
+          <div class="text-[11px] uppercase tracking-[0.12em] font-medium pt-1" style="color: rgba(245,245,247,0.72);">Antrenamentul zilei</div>
+          <span class="px-2.5 py-1 rounded-full text-[10.5px] font-medium uppercase tracking-[0.08em] shrink-0"
+            style="background: rgba(20,20,24,0.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.14); color: var(--sand);">
+            ${split.tag}
+          </span>
+        </div>
+
+        <div class="mt-8">
+          <button onclick="openWorkoutDetail(${state.selectedSplitIndex})" class="text-left w-full pressable mb-2.5">
+            <h2 class="text-[22px] font-semibold tracking-tight leading-tight" style="color: var(--ink-1);">${split.name}</h2>
+          </button>
+
+          <div class="flex items-center gap-2 mb-4">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-medium tabular inline-flex items-center gap-1"
+              style="background: rgba(20,20,24,0.68); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              ~${split.duration} min
+            </span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-medium tabular inline-flex items-center gap-1"
+              style="background: rgba(20,20,24,0.68); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h12M6 12h12M6 18h12"/></svg>
+              ${split.exercises.length} exerciții
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div id="homeSlideStart" class="slide-start-track flex-1" style="height: 48px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="slide-start-fill" id="homeSlideFill"></div>
+              <div class="slide-start-thumb" id="homeSlideThumb" style="width: 38px; height: 38px; left: 5px; top: 4px;">
+                <svg id="homeSlideIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+              </div>
+              <span class="slide-start-label text-[12.5px] pl-6" id="homeSlideLabel">Glisează</span>
+              <div class="slide-start-chevrons right-3" id="homeSlideChevrons" style="color: var(--ink-2);">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+              </div>
+            </div>
+
+            <button onclick="state.selectedSplitIndex=(state.selectedSplitIndex+1)%state.routines.length; saveState(); render();"
+              class="h-[48px] px-4 rounded-full text-xs font-semibold shrink-0 flex items-center gap-1 pressable"
+              style="background: rgba(255,255,255,0.12); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.18); color: var(--ink-1);">
+              <span>Next</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Horizontal Photographic Routine Cards -->
+    <section class="mb-4">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <span class="text-[15px] font-semibold tracking-tight" style="color: var(--ink-1);">Programele tale</span>
+        <button onclick="navigate('routines')" class="text-xs font-medium pressable" style="color: var(--ink-3);">Vezi toate ›</button>
+      </div>
+      <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        ${state.routines.map((r, i) => {
+          const active = i === state.selectedSplitIndex;
+          const rImg = getExerciseImage(r.exercises[0] ? r.exercises[0].exId : 'bench');
+          return `
+            <button onclick="state.selectedSplitIndex=${i}; saveState(); render();"
+              class="relative w-[156px] h-[142px] shrink-0 rounded-[22px] overflow-hidden text-left pressable transition-all"
+              style="border: 1px solid ${active ? 'var(--sand)' : 'var(--hairline)'}; background: var(--surface-1);">
+              <img src="${rImg}" alt="${r.name}"
+                onerror="this.onerror=null; this.src='assets/hero-upper.jpg';"
+                class="absolute inset-0 w-full h-full object-cover"
+                style="object-position: 50% 25%; filter: contrast(1.04) brightness(0.72);" />
+              <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.28) 0%, rgba(8,8,10,0.18) 38%, rgba(8,8,10,0.92) 100%);"></div>
+              <div class="relative z-10 h-full p-3 flex flex-col justify-between">
+                <div class="flex items-center gap-1">
+                  <span class="px-2 py-0.5 rounded-full text-[9.5px] font-medium tabular"
+                    style="background: rgba(20,20,24,0.68); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);">${r.duration}m</span>
+                  <span class="px-2 py-0.5 rounded-full text-[9.5px] font-medium tabular"
+                    style="background: rgba(20,20,24,0.68); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-2);">${r.exercises.length} ex.</span>
+                </div>
+                <div>
+                  <div class="text-[9.5px] uppercase tracking-[0.1em] mb-0.5" style="color:${active ? 'var(--sand)' : 'var(--ink-3)'};">${r.tag}</div>
+                  <div class="text-[13px] font-semibold leading-snug truncate" style="color: var(--ink-1);">${r.name}</div>
+                </div>
               </div>
             </button>
           `;
@@ -243,67 +473,86 @@ function renderHome() {
       </div>
     </section>
 
-    <section class="card-instrument card-aura rounded-[28px] p-5 mb-3.5">
-      <div class="flex items-center justify-between mb-2 relative z-10">
-        <div class="flex items-center gap-2.5">
-          <div class="icon-chip" style="color: var(--sand);">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 8v8M17 8v8M7 12h10"/></svg>
+    <!-- Compact 3-Card Bento KPI Strip -->
+    ${(() => {
+      const totalVol = isEmpty ? '0.0' : (state.history.reduce((a, h) => a + h.volume, 0) / 1000).toFixed(1);
+      return `
+        <section class="grid grid-cols-3 gap-2.5 mb-4">
+          <button onclick="navigate('stats')" class="card-instrument rounded-[22px] p-3.5 text-left pressable flex flex-col justify-between" style="min-height: 102px;">
+            <span class="text-[10px] uppercase tracking-[0.12em]" style="color: var(--ink-3);">Sesiuni</span>
+            <div class="mt-2 tabular">
+              <div class="text-[22px] font-semibold leading-none" style="color: var(--ink-1);">${activeCount}<span class="text-xs font-normal" style="color: var(--ink-3);">/20</span></div>
+              <div class="h-1 w-full rounded-full overflow-hidden mt-2" style="background: rgba(255,255,255,0.08);">
+                <div class="h-full rounded-full" style="width:${goalPct}%; background: var(--sand);"></div>
+              </div>
+            </div>
+          </button>
+
+          <button onclick="navigate('stats')" class="card-instrument rounded-[22px] p-3.5 text-left pressable flex flex-col justify-between" style="min-height: 102px;">
+            <span class="text-[10px] uppercase tracking-[0.12em]" style="color: var(--ink-3);">Volum</span>
+            <div class="mt-2 tabular">
+              <div class="text-[22px] font-semibold leading-none" style="color: var(--ink-1);">${totalVol}<span class="text-xs font-normal ml-0.5" style="color: var(--ink-3);">t</span></div>
+              <div class="text-[10.5px] mt-1.5" style="color: var(--sand);">lunar</div>
+            </div>
+          </button>
+
+          <button onclick="navigate('stats')" class="card-instrument rounded-[22px] p-3.5 text-left pressable flex flex-col justify-between" style="min-height: 102px;">
+            <span class="text-[10px] uppercase tracking-[0.12em]" style="color: var(--ink-3);">Serie</span>
+            <div class="mt-2 tabular">
+              <div class="text-[22px] font-semibold leading-none" style="color: var(--ink-1);">${streak}<span class="text-xs font-normal ml-0.5" style="color: var(--ink-3);">z</span></div>
+              <div class="text-[10.5px] mt-1.5" style="color: var(--titanium);">activă</div>
+            </div>
+          </button>
+        </section>
+      `;
+    })()}
+
+    <section class="card-instrument rounded-[24px] px-4 py-3.5 mb-2">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-[13px] font-semibold tracking-tight" style="color: var(--ink-1);">Ultimele 30 de zile</span>
+        <span class="text-[11px] font-medium tabular" style="color: var(--sand);">${activeCount} / 30 active</span>
+      </div>
+      ${(() => {
+        const selIdx = typeof state.selectedHeatmapDay === 'number' ? state.selectedHeatmapDay : 29;
+        const baseDate = new Date(2026, 11, 28); // Luni, 28 Decembrie 2026
+        const roMonths = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const selDate = new Date(baseDate);
+        selDate.setDate(baseDate.getDate() - (29 - selIdx));
+        const selDateLabel = `${selDate.getDate()} ${roMonths[selDate.getMonth()]}`;
+        const selTrained = !isEmpty && Boolean(state.heatmap[selIdx]);
+        const workoutNames = state.routines.map(r => r.name);
+        const selTitle = selTrained ? workoutNames[selIdx % workoutNames.length] : 'Zi de odihnă';
+
+        return `
+          <div class="grid gap-1.5 mb-2.5" style="grid-template-columns: repeat(15, minmax(0, 1fr));">
+            ${state.heatmap.map((done, i) => {
+              const isSel = i === selIdx;
+              const trained = !isEmpty && Boolean(done);
+              const bg = trained ? 'var(--sand)' : 'rgba(255,255,255,0.05)';
+              const opacity = trained ? (isSel ? '1' : '0.82') : '1';
+              const border = isSel ? '1.5px solid #FFFFFF' : (trained ? 'none' : '1px solid rgba(255,255,255,0.06)');
+              return `
+                <button onclick="state.selectedHeatmapDay=${i}; saveState(); render();"
+                  class="aspect-square rounded-[5px] pressable transition-all"
+                  style="background:${bg}; opacity:${opacity}; border:${border};"
+                  aria-label="Ziua ${i + 1}${trained ? ' - antrenament' : ' - odihnă'}"></button>
+              `;
+            }).join('')}
           </div>
-          <span class="text-[15px] font-medium" style="color: var(--ink-1);">Privire de ansamblu</span>
-        </div>
-        <button onclick="navigate('stats')" class="w-8 h-8 rounded-full flex items-center justify-center pressable" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: var(--ink-2);" aria-label="Extinde statistici">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-        </button>
-      </div>
-      <div class="relative z-10">
-        ${buildSemiGaugeSVG(goalPct, `${goalPct}%`, `${activeCount} / 20 sesiuni lunar`)}
-      </div>
-      <div class="flex items-center justify-center gap-5 text-[11px] mt-1 relative z-10" style="color: var(--ink-2);">
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background: var(--sand);"></span>Forță</span>
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background: var(--titanium);"></span>Volum</span>
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background: #3B3B42;"></span>Rămas</span>
-      </div>
-    </section>
 
-    <section class="card-instrument rounded-[28px] p-5 mb-3.5">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-3.5">
-        ${state.routines.map((r, i) => {
-          const active = i === state.selectedSplitIndex;
-          const label = ['Push', 'Pull', 'Picioare', 'Upper'][i] || `Z${i + 1}`;
-          return `
-            <button onclick="state.selectedSplitIndex=${i}; saveState(); render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap pressable" style="background:${active ? 'var(--sand)' : 'var(--surface-2)'}; color:${active ? 'var(--sand-text)' : 'var(--ink-2)'};">${label}</button>
-          `;
-        }).join('')}
-      </div>
-
-      <div class="flex items-center justify-between text-[11px] uppercase tracking-[0.12em] mb-1" style="color: var(--ink-3);">
-        <span>${split.tag}</span>
-        <span class="tabular">~${split.duration} min · ${split.exercises.length} exerciții</span>
-      </div>
-      <button onclick="openWorkoutDetail(${state.selectedSplitIndex})" class="text-left w-full flex items-center justify-between gap-2 mb-1.5 pressable">
-        <h2 class="text-[20px] font-semibold tracking-tight" style="color: var(--ink-1);">${split.name}</h2>
-        <span class="text-[11px] font-medium shrink-0" style="color: var(--titanium);">Detalii ›</span>
-      </button>
-      <p class="text-xs leading-relaxed mb-4" style="color: var(--ink-2);">${exNames}${split.exercises.length > 4 ? '…' : ''}</p>
-
-      <button onclick="openLiveWorkout(${state.selectedSplitIndex})" class="capsule-cta w-full h-[54px] px-2 rounded-full flex items-center justify-between">
-        <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background: var(--sand); color: var(--sand-text);">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
-        </div>
-        <span class="text-[14px] font-medium" style="color: var(--ink-1);">Începe antrenamentul</span>
-        <div class="flex items-center gap-0.5 pr-3" style="color: var(--ink-3);">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--ink-2);"><path d="M9 18l6-6-6-6"/></svg>
-        </div>
-      </button>
-    </section>
-
-    <section class="card-instrument rounded-[26px] p-5 mb-2">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-sm font-medium" style="color: var(--ink-1);">Consistență · 30 zile</span>
-        <span class="text-xs font-medium tabular" style="color: var(--sand);">${activeCount} / 30 active</span>
-      </div>
-      ${buildTickRulerHTML(Math.round((activeCount / 30) * 100), `${streak} zile consecutive`)}
+          <div class="flex items-center justify-between gap-2 pt-2 text-[11px]" style="border-top: 1px solid var(--hairline);">
+            <div class="min-w-0 truncate tabular">
+              <span style="color: var(--ink-3);">${selDateLabel}</span>
+              <span class="mx-1.5" style="color: var(--ink-3);">·</span>
+              <span class="font-medium" style="color: var(--ink-1);">${selTitle}</span>
+            </div>
+            <span class="flex items-center gap-1.5 shrink-0 font-medium" style="color:${selTrained ? 'var(--sand)' : 'var(--ink-3)'};">
+              <span class="w-1.5 h-1.5 rounded-full" style="background:${selTrained ? 'var(--sand)' : 'var(--ink-3)'};"></span>
+              ${selTrained ? 'Sală' : 'Odihnă'}
+            </span>
+          </div>
+        `;
+      })()}
     </section>
   `;
 }
@@ -332,62 +581,37 @@ function renderRoutines() {
     ${state.routinesSubTab === 'programs' ? `
       <div class="space-y-3 pb-4">
         ${state.routines.map((r, rIdx) => {
-          const expanded = state.expandedRoutineId === r.id;
+          const rImg = getExerciseImage(r.exercises[0] ? r.exercises[0].exId : 'bench');
           return `
-            <article class="rounded-[26px] overflow-hidden transition-all ${expanded ? 'card-selected' : 'card-instrument'}">
-              <div class="p-4">
-                <div class="flex items-start justify-between gap-2 mb-2.5">
-                  <button onclick="openWorkoutDetail(${rIdx})" class="flex items-start gap-3 min-w-0 text-left flex-1 pressable">
-                    <div class="icon-chip mt-0.5" style="color:${expanded ? 'var(--sand)' : 'var(--ink-2)'};">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 8v8M17 8v8M7 12h10"/></svg>
-                    </div>
-                    <div class="min-w-0">
-                      <div class="text-[11px] uppercase tracking-[0.12em] mb-0.5" style="color: var(--ink-3);">${r.tag}</div>
-                      <h3 class="text-[16px] font-semibold truncate" style="color: var(--ink-1);">${r.name}</h3>
-                      <div class="text-xs tabular mt-0.5" style="color: var(--ink-2);">~${r.duration} min · ${r.exercises.length} exerciții</div>
-                    </div>
-                  </button>
-                  <button onclick="openEditRoutineSheet('${r.id}')" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 pressable" style="background: rgba(255,255,255,0.06); color: var(--ink-2);" aria-label="Editează">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                  </button>
-                </div>
+            <article class="relative rounded-[26px] overflow-hidden" style="min-height: 158px; border: 1px solid var(--hairline-strong); background: var(--surface-1);">
+              <button onclick="openWorkoutDetail(${rIdx})" class="relative w-full text-left pressable flex flex-col justify-between p-4" style="min-height: 158px;">
+                <img src="${rImg}" alt="${r.name}"
+                  onerror="this.onerror=null; this.src='assets/hero-upper.jpg';"
+                  class="absolute inset-0 w-full h-full object-cover"
+                  style="object-position: 50% 34%; filter: contrast(1.06) brightness(0.76);" />
+                <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.42) 0%, rgba(8,8,10,0.16) 38%, rgba(8,8,10,0.88) 82%, rgba(8,8,10,0.96) 100%);"></div>
 
-                <div class="flex items-center justify-between gap-2 mt-3">
-                  <div class="flex items-center gap-1">
-                    <button onclick="openWorkoutDetail(${rIdx})" class="px-3.5 py-2 rounded-full text-xs font-medium flex items-center gap-1 pressable" style="background: rgba(255,255,255,0.06); color: var(--ink-1);">
-                      <span>Deschide</span>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-                    </button>
-                    <button onclick="state.expandedRoutineId='${expanded ? '' : r.id}'; render();" class="px-2.5 py-2 rounded-full text-xs font-medium flex items-center gap-1 pressable" style="color: var(--ink-3);">
-                      <span>${expanded ? 'Ascunde' : 'Listă'}</span>
-                    </button>
+                <div class="relative z-10 w-full flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.08em]"
+                    style="background: rgba(20,20,24,0.65); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.14); color: var(--sand);">
+                    ${r.tag}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium tabular"
+                      style="background: rgba(20,20,24,0.65); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);">~${r.duration}m</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium tabular"
+                      style="background: rgba(20,20,24,0.65); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-2);">${r.exercises.length} ex.</span>
                   </div>
-                  <button onclick="openLiveWorkout(${rIdx})" class="px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 pressable" style="background: var(--sand); color: var(--sand-text);">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
-                    Pornește
-                  </button>
                 </div>
-              </div>
 
-              ${expanded ? `
-                <div style="border-top: 1px solid var(--hairline);">
-                  ${r.exercises.map((item, idx) => {
-                    const ex = getEx(item.exId);
-                    return `
-                      <div class="px-4 py-3 flex items-center justify-between" style="${idx > 0 ? 'border-top:1px solid var(--hairline);' : ''}">
-                        <div class="min-w-0 pr-2">
-                          <div class="text-[13px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
-                          <div class="text-[11px] tabular mt-0.5" style="color: var(--ink-3);">${item.sets} serii · pauză ${item.rest}s</div>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0 tabular">
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-medium" style="background: rgba(255,255,255,0.06); color: var(--ink-1);">${item.kg} kg</span>
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-medium" style="background: rgba(255,255,255,0.04); color: var(--ink-2);">${item.reps} rep</span>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
+                <div class="relative z-10 w-full flex items-end justify-between gap-2 mt-10">
+                  <h3 class="text-[20px] font-semibold tracking-tight leading-tight truncate" style="color: var(--ink-1);">${r.name}</h3>
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style="background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.14); color: var(--ink-1);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                  </span>
                 </div>
-              ` : ''}
+              </button>
             </article>
           `;
         }).join('')}
@@ -496,9 +720,12 @@ function closeWorkoutDetail() {
 // =========================================================
 // SCREEN 3: WORKOUT LIVE
 // =========================================================
+let lastLiveProgressPct = 0;
+
 function openLiveWorkout(routineIndex) {
   const r = state.routines[routineIndex] || state.routines[0];
   if (!state.live || state.live.routineId !== r.id) {
+    lastLiveProgressPct = 0;
     state.live = {
       routineId: r.id,
       routineName: r.name,
@@ -511,7 +738,9 @@ function openLiveWorkout(routineIndex) {
       exercises: r.exercises.map(item => ({
         exId: item.exId,
         rest: item.rest,
-        sets: Array.from({ length: item.sets }, () => ({ kg: item.kg, reps: item.reps, done: false }))
+        sets: item.planSets && item.planSets.length
+          ? item.planSets.map(ps => ({ kg: ps.kg, reps: ps.reps, done: false }))
+          : Array.from({ length: item.sets }, () => ({ kg: item.kg, reps: item.reps, done: false }))
       }))
     };
     startLiveTimer();
@@ -608,8 +837,17 @@ function toggleLiveSet(exIdx, setIdx) {
   const ex = state.live.exercises[exIdx];
   const set = ex.sets[setIdx];
   set.done = !set.done;
-  if (set.done) startRestCountdown(ex.rest);
-  else renderLiveOverlay();
+  renderLiveOverlay();
+}
+
+function goNextLiveExercise() {
+  if (!state.live) return;
+  if (state.live.activeExIndex < state.live.exercises.length - 1) {
+    state.live.activeExIndex++;
+    renderLiveOverlay();
+  } else {
+    finishLiveWorkout();
+  }
 }
 
 function updateSetField(exIdx, setIdx, field, val) {
@@ -676,6 +914,28 @@ function finishLiveWorkout() {
   openWorkoutSummarySheet(summary);
 }
 
+function getExerciseImage(exId) {
+  const map = {
+    bench: 'assets/exercises/bench.jpg',
+    incline_db: 'assets/exercises/incline_db.jpg',
+    dips: 'assets/exercises/bench.jpg',
+    cable_fly: 'assets/exercises/incline_db.jpg',
+    lat_pulldown: 'assets/exercises/lat_pulldown.jpg',
+    barbell_row: 'assets/exercises/barbell_row.jpg',
+    db_row: 'assets/exercises/db_row.jpg',
+    pullups: 'assets/exercises/lat_pulldown.jpg',
+    squat: 'assets/exercises/squat.jpg',
+    rdl: 'assets/exercises/rdl.jpg',
+    leg_press: 'assets/exercises/squat.jpg',
+    leg_ext: 'assets/exercises/squat.jpg',
+    ohp: 'assets/exercises/ohp.jpg',
+    lat_raise: 'assets/exercises/lat_raise.jpg',
+    bicep_curl: 'assets/exercises/bicep_curl.jpg',
+    tricep_push: 'assets/exercises/bicep_curl.jpg'
+  };
+  return map[exId] || 'assets/hero-upper.jpg';
+}
+
 function renderLiveOverlay() {
   const overlay = document.getElementById('liveOverlay');
   if (!state.live || state.live.minimized) { overlay.classList.add('hidden'); return; }
@@ -683,112 +943,149 @@ function renderLiveOverlay() {
 
   const cur = state.live.exercises[state.live.activeExIndex];
   const exMeta = getEx(cur.exId);
-  const vol = calcLiveVolume();
+  const imgSrc = getExerciseImage(exMeta.id);
   const totalSetsAll = state.live.exercises.reduce((a, e) => a + e.sets.length, 0);
   const doneSetsAll = countLiveSets();
   const sessionPct = totalSetsAll ? Math.round((doneSetsAll / totalSetsAll) * 100) : 0;
-  const restPct = state.live.restTotal > 0 ? (state.live.restRemaining / state.live.restTotal) * 100 : 0;
+  const firstPendingIdx = cur.sets.findIndex(s => !s.done);
+  const ringR = 18;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringOffset = ringCirc - (sessionPct / 100) * ringCirc;
 
   overlay.innerHTML = `
-    <div class="px-5 flex items-center justify-between" style="padding-top: calc(var(--safe-top) + 12px); padding-bottom: 12px;">
-      <button onclick="minimizeLiveWorkout()" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: var(--surface-1); border: 1px solid var(--hairline); color: var(--ink-2);" aria-label="Minimizează">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <div class="text-center">
-        <div class="text-[11px] uppercase tracking-[0.14em]" style="color: var(--ink-3);">Tonaj live</div>
-        <div id="liveVolumeVal" class="text-sm font-semibold tabular" style="color: var(--sand);">${vol.toLocaleString('ro-RO')} kg</div>
-      </div>
-      <button onclick="finishLiveWorkout()" class="px-4 py-2 rounded-full text-xs font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Finalizează</button>
+    <!-- Upper dark studio exercise photo fading into pure obsidian black below -->
+    <div class="absolute inset-x-0 top-0 h-[56vh] z-0 pointer-events-none overflow-hidden" style="background: #08080A;">
+      <img src="${imgSrc}" alt="${exMeta.name}"
+        onerror="this.onerror=null; this.src='assets/hero-upper.jpg';"
+        class="w-full h-full object-cover"
+        style="object-position: 50% 56%; filter: contrast(1.06) brightness(0.92);" />
+      <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.42) 0%, rgba(8,8,10,0) 20%, rgba(8,8,10,0.06) 52%, rgba(8,8,10,0.72) 78%, rgba(8,8,10,0.96) 92%, #08080A 100%);"></div>
     </div>
 
-    <div class="mx-5 mb-4 p-4 rounded-[26px] card-instrument card-aura text-center">
-      <div class="text-xs mb-1 relative z-10" style="color: var(--ink-2);">${state.live.routineName}</div>
-      <div id="liveClock" class="live-clock-text text-[48px] leading-none font-semibold tracking-tight tabular mb-3 relative z-10" style="color: var(--ink-1);">${fmtTime(state.live.elapsedSec)}</div>
-      <div class="flex items-center justify-center gap-2 mb-3 relative z-10">
-        <button onclick="state.live.paused=!state.live.paused; renderLiveOverlay();" class="px-4 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 pressable" style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: var(--ink-1);">
+    <!-- Top floating controls (symmetrical, dead-centered clock+pause pill) -->
+    <div class="relative z-10 px-5 flex items-center justify-between" style="padding-top: calc(var(--safe-top) + 14px);">
+      <button onclick="minimizeLiveWorkout()" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 pressable" style="background: rgba(28,28,32,0.68); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);" aria-label="Înapoi">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+
+      <div class="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 h-10 pl-3.5 pr-1.5 rounded-full" style="top: calc(var(--safe-top) + 14px); background: rgba(20,20,24,0.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1);">
+        <span id="liveClock" class="text-[13px] font-semibold tabular" style="color: var(--ink-1);">${fmtTime(state.live.elapsedSec)}</span>
+        <button onclick="state.live.paused=!state.live.paused; renderLiveOverlay();" class="w-7 h-7 rounded-full flex items-center justify-center pressable" style="background:${state.live.paused ? 'var(--sand-dim)' : 'rgba(255,255,255,0.08)'}; color:${state.live.paused ? 'var(--sand)' : 'var(--ink-1)'};" aria-label="${state.live.paused ? 'Continuă' : 'Pauză'}">
           ${state.live.paused
-            ? `<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg> Continuă`
-            : `<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pauză`
+            ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>`
+            : `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
           }
         </button>
-        <span class="px-3 py-1.5 rounded-full text-xs tabular" style="background: var(--sand-dim); color: var(--sand);">${sessionPct}%</span>
       </div>
-      <div class="relative z-10">
-        ${buildTickRulerHTML(sessionPct, `${doneSetsAll} / ${totalSetsAll} serii`)}
-      </div>
+
+      <button onclick="finishLiveWorkout()" class="h-10 px-3.5 rounded-full text-xs font-semibold shrink-0 pressable" style="background: var(--sand); color: var(--sand-text); box-shadow: 0 6px 18px rgba(0,0,0,0.35);">Finalizează</button>
     </div>
 
-    ${state.live.restRemaining > 0 ? `
-      <div class="mx-5 mb-3.5 p-3.5 rounded-[22px]" style="background: rgba(198,169,130,0.1); border: 1px solid rgba(230,217,197,0.38);">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-medium" style="color: var(--sand);">Pauză</span>
-            <span id="restTimeText" class="text-sm font-semibold tabular" style="color: var(--ink-1);">${fmtTime(state.live.restRemaining)}</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="adjustRest(-15)" class="px-2.5 py-1 rounded-full text-[11px] tabular pressable" style="background: rgba(255,255,255,0.08); color: var(--ink-2);">−15s</button>
-            <button onclick="adjustRest(15)" class="px-2.5 py-1 rounded-full text-[11px] tabular pressable" style="background: rgba(255,255,255,0.08); color: var(--ink-2);">+15s</button>
-            <button onclick="adjustRest('skip')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Sari</button>
-          </div>
-        </div>
-        <div class="h-1.5 w-full rounded-full overflow-hidden hatch-track">
-          <div id="restProgressBar" class="h-full rounded-full transition-all duration-1000 linear" style="width:${restPct}%; background: var(--sand);"></div>
+    <!-- Flexible spacer so the photo shines cleanly in the center -->
+    <div class="flex-1 min-h-[120px] relative z-10 pointer-events-none"></div>
+
+    <!-- Floating set pills over lower gradient -->
+    <div class="relative z-10 px-5 pb-3 max-h-[48vh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <span class="text-[10.5px] uppercase tracking-[0.14em] font-medium" style="color: rgba(245,245,247,0.48);">Serii (${cur.sets.length})</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="removeLiveSet(${state.live.activeExIndex})" class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-medium pressable" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09); color: var(--ink-2);" aria-label="Scoate serie">−</button>
+          <button onclick="addLiveSet(${state.live.activeExIndex})" class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-medium pressable" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);" aria-label="Adaugă serie">+</button>
         </div>
       </div>
-    ` : ''}
+      <div class="space-y-2.5">
+        ${cur.sets.map((s, si) => {
+          const isCurrent = si === firstPendingIdx;
+          return `
+            <div class="grid grid-cols-[24px_1fr_1fr_48px] items-center gap-2.5">
+              <div class="flex items-center justify-center">
+                ${isCurrent
+                  ? `<span class="w-2 h-2 rounded-full" style="background: var(--sand); box-shadow: 0 0 10px rgba(230,217,197,0.6);"></span>`
+                  : `<span class="text-[13px] font-medium tabular" style="color:${s.done ? 'var(--titanium)' : 'rgba(245,245,247,0.72)'};">${si + 1}</span>`
+                }
+              </div>
 
-    <div class="flex-1 overflow-y-auto no-scrollbar rounded-t-[30px] px-5 pt-5 pb-5" style="background: var(--surface-1); border-top: 1px solid var(--hairline);">
-      <div class="flex items-start justify-between mb-4">
-        <div>
-          <h2 class="text-[20px] font-semibold tracking-tight" style="color: var(--ink-1);">${exMeta.name}</h2>
-          <div class="text-xs mt-0.5" style="color: var(--ink-3);">${exMeta.group} · Pauză ${cur.rest}s · PR: ${exMeta.bestSet}</div>
-        </div>
-        <button onclick="openExerciseChartSheet('${exMeta.id}')" class="px-3 py-1.5 rounded-full text-[11px] font-medium pressable" style="background: rgba(255,255,255,0.06); color: var(--titanium);">Grafic</button>
-      </div>
+              <div class="relative flex items-center h-[50px] rounded-full px-3" style="background:${s.done ? 'rgba(230,217,197,0.08)' : 'rgba(22,22,26,0.88)'}; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid ${s.done ? 'rgba(230,217,197,0.32)' : 'rgba(255,255,255,0.08)'};">
+                <input type="number" inputmode="decimal" step="0.5" value="${s.kg}"
+                  oninput="updateSetField(${state.live.activeExIndex}, ${si}, 'kg', this.value)"
+                  class="w-full bg-transparent text-center text-[15px] font-semibold tabular outline-none"
+                  style="color: var(--ink-1);" />
+                <span class="text-[12px] font-medium shrink-0 ml-0.5 pointer-events-none" style="color: var(--ink-2);">kg</span>
+              </div>
 
-      <div class="grid grid-cols-[36px_1fr_1fr_44px] gap-2 px-1 pb-2 text-[11px] uppercase tracking-[0.12em]" style="color: var(--ink-3); border-bottom: 1px solid var(--hairline);">
-        <span>Set</span>
-        <span class="text-center">kg</span>
-        <span class="text-center">Rep</span>
-        <span class="text-right">Ok</span>
-      </div>
+              <div class="relative flex items-center h-[50px] rounded-full px-3" style="background:${s.done ? 'rgba(230,217,197,0.08)' : 'rgba(22,22,26,0.88)'}; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid ${s.done ? 'rgba(230,217,197,0.32)' : 'rgba(255,255,255,0.08)'};">
+                <input type="number" inputmode="numeric" step="1" value="${s.reps}"
+                  oninput="updateSetField(${state.live.activeExIndex}, ${si}, 'reps', this.value)"
+                  class="w-full bg-transparent text-center text-[15px] font-semibold tabular outline-none"
+                  style="color: var(--ink-1);" />
+                <span class="text-[12px] font-medium shrink-0 ml-0.5 pointer-events-none" style="color: var(--ink-2);">×</span>
+              </div>
 
-      <div class="divide-y" style="border-color: var(--hairline);">
-        ${cur.sets.map((s, si) => `
-          <div class="grid grid-cols-[36px_1fr_1fr_44px] gap-2 py-2.5 items-center" style="border-color: var(--hairline);">
-            <span class="text-sm font-semibold tabular pl-1" style="color:${s.done ? 'var(--sand)' : 'var(--ink-2)'};">${si + 1}</span>
-            <input type="number" inputmode="decimal" step="0.5" value="${s.kg}" oninput="updateSetField(${state.live.activeExIndex}, ${si}, 'kg', this.value)" class="h-10 w-full rounded-2xl text-center text-sm font-semibold tabular outline-none" style="background:${s.done ? 'var(--sand-dim)' : 'var(--surface-2)'}; color: var(--ink-1); border:1px solid ${s.done ? 'rgba(230,217,197,0.3)' : 'transparent'};" />
-            <input type="number" inputmode="numeric" step="1" value="${s.reps}" oninput="updateSetField(${state.live.activeExIndex}, ${si}, 'reps', this.value)" class="h-10 w-full rounded-2xl text-center text-sm font-semibold tabular outline-none" style="background:${s.done ? 'var(--sand-dim)' : 'var(--surface-2)'}; color: var(--ink-1); border:1px solid ${s.done ? 'rgba(230,217,197,0.3)' : 'transparent'};" />
-            <div class="flex justify-end">
-              <button onclick="toggleLiveSet(${state.live.activeExIndex}, ${si})" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background:${s.done ? 'var(--sand)' : 'var(--surface-2)'}; border:1px solid ${s.done ? 'var(--sand)' : 'var(--hairline-strong)'}; color:${s.done ? 'var(--sand-text)' : 'var(--ink-3)'};">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+              <button onclick="toggleLiveSet(${state.live.activeExIndex}, ${si})"
+                class="w-[48px] h-[48px] rounded-full flex items-center justify-center pressable transition-all"
+                style="background:${s.done ? 'var(--sand)' : 'rgba(34,34,40,0.88)'}; border:1px solid ${s.done ? 'var(--sand)' : 'rgba(255,255,255,0.09)'}; color:${s.done ? 'var(--sand-text)' : 'rgba(245,245,247,0.5)'}; box-shadow:${s.done ? '0 0 18px rgba(230,217,197,0.28)' : 'none'};"
+                aria-label="${s.done ? 'Anulează seria' : 'Completează seria'}">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </button>
             </div>
-          </div>
-        `).join('')}
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5 mt-4">
-        <button onclick="addLiveSet(${state.live.activeExIndex})" class="h-11 rounded-full text-xs font-semibold pressable" style="background: var(--sand-dim); border: 1px solid rgba(230,217,197,0.28); color: var(--sand);">+ Adaugă serie</button>
-        <button onclick="removeLiveSet(${state.live.activeExIndex})" class="h-11 rounded-full text-xs font-medium pressable" style="background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink-2);">− Șterge serie</button>
-      </div>
-    </div>
-
-    <div class="shrink-0 px-5 pt-3 flex items-center justify-between gap-3" style="background: #0F0F12; border-top: 1px solid var(--hairline); padding-bottom: calc(var(--safe-bottom) + 14px);">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        ${state.live.exercises.map((ex, idx) => {
-          const active = idx === state.live.activeExIndex;
-          const allDone = ex.sets.every(s => s.done);
-          return `
-            <button onclick="state.live.activeExIndex=${idx}; renderLiveOverlay();" class="w-9 h-9 rounded-full shrink-0 text-xs font-semibold tabular flex items-center justify-center pressable" style="background:${active ? 'var(--sand)' : (allDone ? 'var(--titanium-dim)' : 'var(--surface-2)')}; color:${active ? 'var(--sand-text)' : (allDone ? 'var(--titanium)' : 'var(--ink-2)')}; border:1px solid ${active ? 'var(--sand)' : (allDone ? 'rgba(198,169,130,0.4)' : 'var(--hairline)')};">
-              ${allDone && !active ? '✓' : idx + 1}
-            </button>
           `;
         }).join('')}
       </div>
-      <span class="text-xs tabular shrink-0" style="color: var(--ink-3);">${state.live.activeExIndex + 1}/${state.live.exercises.length}</span>
+    </div>
+
+    <!-- Sleek bottom bar with progress ring, title & exercise numbers -->
+    <div class="relative z-10 shrink-0 px-5 pt-3.5 flex items-center justify-between gap-3" style="background: #08080A; border-top: 1px dashed rgba(255,255,255,0.12); padding-bottom: calc(var(--safe-bottom) + 16px);">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="relative w-[44px] h-[44px] shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 44 44" class="w-full h-full" style="transform: rotate(-90deg);">
+            <circle cx="22" cy="22" r="${ringR}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="3" />
+            <circle id="liveProgressFill" cx="22" cy="22" r="${ringR}" fill="none" stroke="var(--sand)" stroke-width="3" stroke-linecap="round"
+              stroke-dasharray="${ringCirc.toFixed(1)}" stroke-dashoffset="${(ringCirc - (lastLiveProgressPct / 100) * ringCirc).toFixed(1)}"
+              style="transition: stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1);" />
+          </svg>
+          <span class="absolute text-[10.5px] font-semibold tabular" style="color: var(--ink-1);">${doneSetsAll}/${totalSetsAll}</span>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[14px] font-semibold truncate leading-tight" style="color: var(--ink-1);">${exMeta.name}</div>
+          <div class="text-[11.5px] truncate mt-0.5" style="color: var(--ink-3);">${exMeta.group}</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          ${state.live.exercises.map((ex, idx) => {
+            const active = idx === state.live.activeExIndex;
+            const allDone = ex.sets.every(s => s.done);
+            return `
+              <button onclick="state.live.activeExIndex=${idx}; renderLiveOverlay();" class="w-7 h-7 rounded-full shrink-0 text-[11px] font-semibold tabular flex items-center justify-center pressable"
+                style="background:${active ? 'var(--sand-dim)' : (allDone ? 'rgba(198,169,130,0.12)' : 'transparent')}; color:${active ? 'var(--sand)' : (allDone ? 'var(--titanium)' : 'var(--ink-3)')}; border:${active ? '1px solid rgba(230,217,197,0.38)' : (allDone ? '1px solid rgba(198,169,130,0.28)' : '1px solid transparent')};">
+                ${allDone && !active ? '✓' : idx + 1}
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <button onclick="goNextLiveExercise()" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 pressable" style="background: var(--sand); color: var(--sand-text);" aria-label="${state.live.activeExIndex < state.live.exercises.length - 1 ? 'Următorul exercițiu' : 'Finalizează'}">
+          ${state.live.activeExIndex < state.live.exercises.length - 1
+            ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`
+            : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`
+          }
+        </button>
+      </div>
     </div>
   `;
+
+  const prevPct = lastLiveProgressPct;
+  const fillEl = document.getElementById('liveProgressFill');
+  if (fillEl) {
+    if (sessionPct !== prevPct) {
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = ringOffset.toFixed(1);
+      });
+    } else {
+      fillEl.style.strokeDashoffset = ringOffset.toFixed(1);
+    }
+  }
+  lastLiveProgressPct = sessionPct;
 }
 
 // =========================================================
@@ -905,32 +1202,103 @@ function renderStats() {
     <section class="mb-4">
       <div class="flex items-center justify-between mb-2.5 px-1">
         <span class="kicker">Grafice de forță</span>
-        <span class="text-xs tabular" style="color: var(--ink-3);">${filteredCharts.length} / 16</span>
+        ${state.statsExpandedGroup || state.statsShowAllCharts ? `
+          <button onclick="state.statsExpandedGroup=null; state.statsShowAllCharts=false; render();" class="text-xs font-medium pressable" style="color: var(--sand);">← Pe grupe</button>
+        ` : `
+          <button onclick="state.statsShowAllCharts=true; render();" class="text-xs font-medium pressable" style="color: var(--titanium);">Vezi toate (${state.exercises.length})</button>
+        `}
       </div>
-      <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3 pb-1">
-        ${MUSCLE_GROUPS.map(g => `
-          <button onclick="state.statsMuscleFilter='${g}'; render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap pressable" style="background:${state.statsMuscleFilter === g ? 'var(--sand)' : 'var(--surface-1)'}; color:${state.statsMuscleFilter === g ? 'var(--sand-text)' : 'var(--ink-2)'}; border:1px solid ${state.statsMuscleFilter === g ? 'var(--sand)' : 'var(--hairline)'};">${g}</button>
-        `).join('')}
-      </div>
-      <div class="grid grid-cols-2 gap-2.5">
-        ${filteredCharts.map(ex => {
-          const vals = isEmpty ? [0, 0, 0, 0, 0, 0, 0] : ex.series;
-          const delta = isEmpty ? '—' : `+${(ex.series[ex.series.length - 1] - ex.series[0]).toFixed(1).replace('.0', '')} kg`;
-          return `
-            <button onclick="openExerciseChartSheet('${ex.id}')" class="p-3.5 rounded-[22px] text-left pressable flex flex-col justify-between card-instrument">
-              <div>
-                <div class="text-[11px] mb-0.5" style="color: var(--ink-3);">${ex.group}</div>
-                <div class="text-[13px] font-medium leading-snug mb-2" style="color: var(--ink-1);">${ex.name}</div>
-              </div>
-              <div class="my-1">${buildSparklineSVG(vals, isEmpty ? '#3A3A40' : '#C6A982', 36)}</div>
-              <div class="flex items-baseline justify-between mt-1.5 tabular">
-                <span class="text-xs font-semibold" style="color: var(--ink-1);">${isEmpty ? '—' : ex.est1RM + ' kg'}</span>
-                <span class="text-[11px]" style="color: var(--sand);">${delta}</span>
-              </div>
-            </button>
-          `;
-        }).join('')}
-      </div>
+      ${state.statsExpandedGroup ? (() => {
+        const g = state.statsExpandedGroup;
+        const groupEx = state.exercises.filter(e => e.group === g);
+        return `
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3 pb-1">
+            ${MUSCLE_GROUPS.filter(x => x !== 'Toate').map(grp => {
+              const cnt = state.exercises.filter(e => e.group === grp).length;
+              if (!cnt) return '';
+              const act = grp === g;
+              return `<button onclick="state.statsExpandedGroup='${grp}'; render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap pressable" style="background:${act ? 'var(--sand)' : 'var(--surface-1)'}; color:${act ? 'var(--sand-text)' : 'var(--ink-2)'}; border:1px solid ${act ? 'var(--sand)' : 'var(--hairline)'};">${grp} (${cnt})</button>`;
+            }).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${groupEx.map(ex => {
+              const vals = isEmpty ? [0, 0, 0, 0, 0, 0, 0] : ex.series;
+              const diff = ex.series[ex.series.length - 1] - ex.series[0];
+              const delta = isEmpty ? '—' : `${diff >= 0 ? '+' : ''}${diff.toFixed(1).replace('.0', '')} kg`;
+              return `
+                <button onclick="openExerciseChartSheet('${ex.id}')" class="p-3.5 rounded-[22px] text-left pressable flex flex-col justify-between card-instrument">
+                  <div>
+                    <div class="text-[11px] mb-0.5" style="color: var(--ink-3);">${ex.group}</div>
+                    <div class="text-[13px] font-medium leading-snug mb-2" style="color: var(--ink-1);">${ex.name}</div>
+                  </div>
+                  <div class="my-1">${buildSparklineSVG(vals, isEmpty ? '#3A3A40' : '#C6A982', 36)}</div>
+                  <div class="flex items-baseline justify-between mt-1.5 tabular">
+                    <span class="text-xs font-semibold" style="color: var(--ink-1);">${isEmpty ? '—' : ex.est1RM + ' kg'}</span>
+                    <span class="text-[11px]" style="color: var(--sand);">${delta}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      })() : state.statsShowAllCharts ? `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3 pb-1">
+          ${MUSCLE_GROUPS.map(g => `
+            <button onclick="state.statsMuscleFilter='${g}'; render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap pressable" style="background:${state.statsMuscleFilter === g ? 'var(--sand)' : 'var(--surface-1)'}; color:${state.statsMuscleFilter === g ? 'var(--sand-text)' : 'var(--ink-2)'}; border:1px solid ${state.statsMuscleFilter === g ? 'var(--sand)' : 'var(--hairline)'};">${g}</button>
+          `).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          ${filteredCharts.map(ex => {
+            const vals = isEmpty ? [0, 0, 0, 0, 0, 0, 0] : ex.series;
+            const diff = ex.series[ex.series.length - 1] - ex.series[0];
+            const delta = isEmpty ? '—' : `${diff >= 0 ? '+' : ''}${diff.toFixed(1).replace('.0', '')} kg`;
+            return `
+              <button onclick="openExerciseChartSheet('${ex.id}')" class="p-3.5 rounded-[22px] text-left pressable flex flex-col justify-between card-instrument">
+                <div>
+                  <div class="text-[11px] mb-0.5" style="color: var(--ink-3);">${ex.group}</div>
+                  <div class="text-[13px] font-medium leading-snug mb-2" style="color: var(--ink-1);">${ex.name}</div>
+                </div>
+                <div class="my-1">${buildSparklineSVG(vals, isEmpty ? '#3A3A40' : '#C6A982', 36)}</div>
+                <div class="flex items-baseline justify-between mt-1.5 tabular">
+                  <span class="text-xs font-semibold" style="color: var(--ink-1);">${isEmpty ? '—' : ex.est1RM + ' kg'}</span>
+                  <span class="text-[11px]" style="color: var(--sand);">${delta}</span>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="grid grid-cols-2 gap-2.5">
+          ${MUSCLE_GROUPS.filter(g => g !== 'Toate').map(g => {
+            const groupEx = state.exercises.filter(e => e.group === g);
+            if (!groupEx.length) return '';
+            const maxLen = Math.max(...groupEx.map(e => e.series.length));
+            const avgSeries = Array.from({ length: maxLen }, (_, idx) => {
+              const vals = groupEx.map(e => e.series[Math.min(idx, e.series.length - 1)]);
+              return vals.reduce((a, b) => a + b, 0) / vals.length;
+            });
+            const bestEx = groupEx.reduce((a, b) => (b.est1RM > a.est1RM ? b : a), groupEx[0]);
+            const avgDelta = groupEx.reduce((acc, e) => acc + (e.series[e.series.length - 1] - e.series[0]), 0) / groupEx.length;
+            const deltaStr = isEmpty ? '—' : `${avgDelta >= 0 ? '+' : ''}${avgDelta.toFixed(1).replace('.0', '')} kg`;
+            return `
+              <button onclick="state.statsExpandedGroup='${g}'; render();" class="p-3.5 rounded-[22px] text-left pressable flex flex-col justify-between card-instrument">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-[11px] flex items-center justify-center shrink-0" style="background: rgba(255,255,255,0.05); border: 1px solid var(--hairline);">
+                    ${getMuscleThumbSVG(g)}
+                  </div>
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full tabular" style="background: rgba(255,255,255,0.06); color: var(--ink-2);">${groupEx.length} ex.</span>
+                </div>
+                <div class="text-[15px] font-semibold leading-snug mb-1" style="color: var(--ink-1);">${g}</div>
+                <div class="my-1">${buildSparklineSVG(isEmpty ? [0, 0, 0, 0, 0, 0, 0] : avgSeries, isEmpty ? '#3A3A40' : '#C6A982', 34)}</div>
+                <div class="flex items-baseline justify-between mt-1.5 tabular">
+                  <span class="text-xs font-semibold" style="color: var(--ink-1);">${isEmpty ? '—' : 'Top ' + bestEx.est1RM + ' kg'}</span>
+                  <span class="text-[11px]" style="color: var(--sand);">${deltaStr}</span>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `}
     </section>
 
     <section class="mb-2">
@@ -1077,24 +1445,69 @@ function openExerciseChartSheet(exId) {
   `);
 }
 
-function openAddMeasurementSheet() {
-  const m = state.measurements[state.selectedMetric];
+let draftMeasurementKey = null;
+
+function openAddMeasurementSheet(selectedKey) {
+  const key = selectedKey || state.selectedMetric || 'weight';
+  draftMeasurementKey = key;
+  const keys = Object.keys(state.measurements);
+  const m = state.measurements[key];
   const latestVal = m.entries[m.entries.length - 1].value;
+  const step = m.unit === '%' ? 0.1 : 0.5;
+
   openSheet(`
-    <h3 class="text-lg font-semibold mb-1" style="color: var(--ink-1);">Adaugă măsurătoare</h3>
-    <p class="text-xs mb-4" style="color: var(--ink-3);">Valoare curentă pentru astăzi (${getTodayLabel()}).</p>
-    <label class="block text-xs mb-1.5" style="color: var(--ink-2);">Metrică</label>
-    <select id="mKeyInput" class="w-full h-11 px-4 rounded-2xl text-sm mb-3 outline-none" style="background: var(--surface-2); border: 1px solid var(--hairline-strong); color: var(--ink-1);">
-      ${Object.keys(state.measurements).map(k => `<option value="${k}" ${k === state.selectedMetric ? 'selected' : ''}>${state.measurements[k].label} (${state.measurements[k].unit})</option>`).join('')}
-    </select>
-    <label class="block text-xs mb-1.5" style="color: var(--ink-2);">Valoare</label>
-    <input id="mValInput" type="number" inputmode="decimal" step="0.1" value="${latestVal}" class="w-full h-12 px-4 rounded-2xl text-lg font-semibold tabular mb-5 outline-none" style="background: var(--surface-2); border: 1px solid var(--hairline-strong); color: var(--ink-1);" />
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <h3 class="text-[19px] font-semibold tracking-tight" style="color: var(--ink-1);">Adaugă măsurătoare</h3>
+        <p class="text-xs mt-0.5" style="color: var(--ink-3);">Astăzi · ${getTodayLabel()}</p>
+      </div>
+      <button onclick="closeSheet()" class="w-8 h-8 rounded-full flex items-center justify-center pressable" style="background: var(--surface-3); color: var(--ink-2);" aria-label="Închide">✕</button>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2 mb-4">
+      ${keys.map(k => {
+        const item = state.measurements[k];
+        const active = k === key;
+        const val = item.entries[item.entries.length - 1].value;
+        return `
+          <button onclick="openAddMeasurementSheet('${k}')" class="p-3 rounded-[20px] text-left pressable transition-all ${active ? 'card-selected' : ''}" style="${active ? '' : 'background: var(--bg); border: 1px solid var(--hairline);'}">
+            <div class="text-[11px] truncate mb-1" style="color:${active ? 'var(--sand)' : 'var(--ink-3)'};">${item.short}</div>
+            <div class="flex items-baseline gap-0.5 tabular">
+              <span class="text-[14px] font-semibold" style="color: var(--ink-1);">${val}</span>
+              <span class="text-[10px]" style="color: var(--ink-3);">${item.unit}</span>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+
+    <div class="rounded-[26px] p-4 mb-5" style="background: var(--bg); border: 1px solid var(--hairline);">
+      <div class="text-center text-[11px] uppercase tracking-[0.14em] mb-3" style="color: var(--ink-3);">${m.label}</div>
+      <div class="flex items-center justify-between gap-3">
+        <button onclick="stepMeasurementVal(${-step})" class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center text-xl font-medium pressable" style="background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink-1);" aria-label="Scade">−</button>
+        <div class="flex items-baseline justify-center gap-1.5 flex-1 min-w-0">
+          <input id="mValInput" type="number" inputmode="decimal" step="0.1" value="${latestVal}" class="w-28 bg-transparent text-center text-[36px] leading-none font-semibold tracking-tight tabular outline-none" style="color: var(--ink-1);" />
+          <span class="text-sm font-medium" style="color: var(--ink-3);">${m.unit}</span>
+        </div>
+        <button onclick="stepMeasurementVal(${step})" class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center text-xl font-medium pressable" style="background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink-1);" aria-label="Crește">+</button>
+      </div>
+      <div class="text-center text-[11px] mt-3" style="color: var(--ink-3);">Ultima valoare: <span class="tabular" style="color: var(--ink-2);">${latestVal} ${m.unit}</span></div>
+    </div>
+
     <button onclick="saveMeasurement()" class="w-full h-12 rounded-full text-sm font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Salvează măsurătoarea</button>
   `);
 }
 
+function stepMeasurementVal(delta) {
+  const inp = document.getElementById('mValInput');
+  if (!inp) return;
+  const cur = parseFloat(inp.value) || 0;
+  const next = Math.max(0.1, +(cur + delta).toFixed(1));
+  inp.value = next;
+}
+
 function saveMeasurement() {
-  const key = document.getElementById('mKeyInput').value;
+  const key = draftMeasurementKey || state.selectedMetric || 'weight';
   const val = parseFloat(document.getElementById('mValInput').value);
   if (isNaN(val) || val <= 0) return;
   state.selectedMetric = key;
@@ -1137,36 +1550,428 @@ function createRoutine() {
   showToast('Rutina a fost creată');
 }
 
+let routineDraft = null;
+let routineSheetView = 'list'; // 'list' | 'exercise' | 'picker'
+let editingDraftExIdx = -1;
+let routinePickerFilter = 'Toate';
+let routinePickerSearch = '';
+
+function escapeAttr(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function makeDraftExerciseFromItem(item) {
+  const ex = getEx(item.exId);
+  const setList = item.planSets && item.planSets.length
+    ? item.planSets.map(s => ({ kg: Number(s.kg) || 0, reps: Math.max(1, parseInt(s.reps, 10) || 10) }))
+    : Array.from({ length: Math.max(1, parseInt(item.sets, 10) || 3) }, () => ({
+        kg: Number(item.kg) || 0,
+        reps: Math.max(1, parseInt(item.reps, 10) || 10)
+      }));
+  return {
+    exId: item.exId,
+    name: ex.name,
+    group: ex.group,
+    equipment: ex.equipment || 'Liber',
+    isNew: false,
+    rest: Math.max(0, parseInt(item.rest, 10) || ex.defaultRest || 90),
+    setList
+  };
+}
+
 function openEditRoutineSheet(id) {
   const r = state.routines.find(x => x.id === id);
   if (!r) return;
-  openSheet(`
-    <h3 class="text-lg font-semibold mb-3" style="color: var(--ink-1);">Editează rutina</h3>
-    <input id="erName" type="text" value="${r.name}" class="w-full h-11 px-4 rounded-2xl text-sm mb-3 outline-none" style="background: var(--surface-2); border: 1px solid var(--hairline-strong); color: var(--ink-1);" />
-    <div class="space-y-2 mb-5">
-      ${r.exercises.map(item => `
-        <div class="px-3.5 py-2.5 rounded-2xl flex items-center justify-between" style="background: var(--surface-2);">
-          <span class="text-xs font-medium" style="color: var(--ink-1);">${getEx(item.exId).name}</span>
-          <span class="text-xs tabular" style="color: var(--ink-3);">${item.sets}×${item.reps} · ${item.kg} kg</span>
+  routineDraft = {
+    id: r.id,
+    tag: r.tag || '',
+    name: r.name || '',
+    duration: r.duration || 45,
+    exercises: r.exercises.map(makeDraftExerciseFromItem)
+  };
+  routineSheetView = 'list';
+  editingDraftExIdx = -1;
+  routinePickerFilter = 'Toate';
+  routinePickerSearch = '';
+  renderEditRoutineSheet();
+}
+
+function openDraftExerciseEditor(idx) {
+  editingDraftExIdx = idx;
+  routineSheetView = 'exercise';
+  renderEditRoutineSheet();
+}
+
+function renderEditRoutineSheet() {
+  if (!routineDraft) return;
+  const groups = MUSCLE_GROUPS.filter(g => g !== 'Toate');
+
+  // VIEW: Library Picker
+  if (routineSheetView === 'picker') {
+    const filtered = state.exercises.filter(e => {
+      const mg = routinePickerFilter === 'Toate' || e.group === routinePickerFilter;
+      const mq = e.name.toLowerCase().includes(routinePickerSearch.toLowerCase());
+      return mg && mq;
+    });
+    openSheet(`
+      <div class="flex items-center justify-between mb-4">
+        <button onclick="routineSheetView='list'; renderEditRoutineSheet();" class="text-xs font-medium pressable" style="color: var(--sand);">← Înapoi</button>
+        <h3 class="text-[16px] font-semibold" style="color: var(--ink-1);">Adaugă exercițiu</h3>
+        <button onclick="addCustomExerciseToDraft();" class="text-xs font-medium pressable" style="color: var(--titanium);">+ De la 0</button>
+      </div>
+      <input type="text" value="${escapeAttr(routinePickerSearch)}" oninput="routinePickerSearch=this.value; updateRoutinePickerList();" placeholder="Caută în bibliotecă…" class="w-full h-11 px-4 rounded-full text-xs mb-3 outline-none" style="background: var(--bg); border: 1px solid var(--hairline); color: var(--ink-1);" />
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3 pb-1">
+        ${MUSCLE_GROUPS.map(g => `
+          <button onclick="routinePickerFilter='${g}'; renderEditRoutineSheet();" class="px-3.5 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap pressable" style="background:${routinePickerFilter === g ? 'var(--sand)' : 'var(--surface-2)'}; color:${routinePickerFilter === g ? 'var(--sand-text)' : 'var(--ink-2)'}; border:1px solid ${routinePickerFilter === g ? 'var(--sand)' : 'var(--hairline)'};">${g}</button>
+        `).join('')}
+      </div>
+      <div id="routinePickerList" class="rounded-[24px] overflow-hidden mb-3" style="background: var(--bg); border: 1px solid var(--hairline);">
+        ${buildRoutinePickerItemsHTML(filtered)}
+      </div>
+    `);
+    return;
+  }
+
+  // VIEW: Single Exercise Editor (modeled after Live Workout set card)
+  if (routineSheetView === 'exercise' && routineDraft.exercises[editingDraftExIdx]) {
+    const idx = editingDraftExIdx;
+    const item = routineDraft.exercises[idx];
+    openSheet(`
+      <div class="flex items-center justify-between mb-4">
+        <button onclick="closeDraftExerciseEditor()" class="text-xs font-medium flex items-center gap-1 pressable" style="color: var(--ink-2);">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          Înapoi
+        </button>
+        <button onclick="doneDraftExerciseEditor()" class="px-4 py-1.5 rounded-full text-xs font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Gata</button>
+      </div>
+
+      <div class="mb-4">
+        <input id="draftExNameInput" type="text" value="${escapeAttr(item.name)}" oninput="routineDraft.exercises[${idx}].name=this.value" placeholder="Nume exercițiu…" class="w-full text-[22px] font-semibold tracking-tight bg-transparent outline-none pb-1" style="color: var(--ink-1); border-bottom: 1px solid var(--hairline);" />
+        <div class="flex items-center justify-between gap-2 mt-2.5">
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            ${groups.map(g => `
+              <button onclick="routineDraft.exercises[${idx}].group='${g}'; renderEditRoutineSheet();" class="px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap pressable" style="background:${item.group === g ? 'var(--sand-dim)' : 'var(--surface-2)'}; color:${item.group === g ? 'var(--sand)' : 'var(--ink-3)'}; border:1px solid ${item.group === g ? 'rgba(230,217,197,0.28)' : 'transparent'};">${g}</button>
+            `).join('')}
+          </div>
         </div>
-      `).join('')}
+      </div>
+
+      <div class="rounded-[26px] px-4 py-3 mb-4" style="background: var(--bg); border: 1px solid var(--hairline);">
+        <div class="grid grid-cols-12 items-center pb-2.5 text-[10px] uppercase tracking-[0.14em]" style="color: var(--ink-3); border-bottom: 1px solid var(--hairline);">
+          <div class="col-span-2 pl-1">Set</div>
+          <div class="col-span-5 text-center">kg</div>
+          <div class="col-span-5 text-center">Rep</div>
+        </div>
+
+        <div id="draftSetRows">
+          ${item.setList.map((s, sIdx) => `
+            <div class="grid grid-cols-12 items-center gap-2.5 py-3" style="${sIdx > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
+              <div class="col-span-2 pl-1 text-[15px] font-medium tabular" style="color: var(--ink-2);">${sIdx + 1}</div>
+              <div class="col-span-5">
+                <input type="number" inputmode="decimal" step="0.5" min="0" value="${s.kg}" oninput="routineDraft.exercises[${idx}].setList[${sIdx}].kg=Math.max(0, parseFloat(this.value)||0)" class="w-full h-[46px] rounded-full text-center text-[16px] font-semibold tabular outline-none" style="background: var(--surface-2); color: var(--ink-1); border: 1px solid rgba(255,255,255,0.04);" />
+              </div>
+              <div class="col-span-5">
+                <input type="number" inputmode="numeric" min="1" value="${s.reps}" oninput="routineDraft.exercises[${idx}].setList[${sIdx}].reps=Math.max(1, parseInt(this.value,10)||1)" class="w-full h-[46px] rounded-full text-center text-[16px] font-semibold tabular outline-none" style="background: var(--surface-2); color: var(--ink-1); border: 1px solid rgba(255,255,255,0.04);" />
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-3" style="border-top: 1px solid var(--hairline);">
+          <button onclick="addDraftSet(${idx})" class="h-10 rounded-full text-xs font-medium pressable" style="background: var(--surface-2); color: var(--ink-1);">+ Adaugă serie</button>
+          <button onclick="removeDraftSet(${idx})" class="h-10 rounded-full text-xs font-medium pressable" style="background: var(--surface-2); color: var(--ink-3);">− Șterge serie</button>
+        </div>
+      </div>
+
+      <button onclick="removeDraftExercise(${idx})" class="w-full h-11 rounded-full text-xs font-medium pressable" style="background: rgba(255,255,255,0.03); color: var(--danger); border: 1px solid var(--hairline);">Elimină exercițiul din rutină</button>
+    `);
+    return;
+  }
+
+  // VIEW: Routine Overview (Clean iOS grouped list)
+  openSheet(`
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-[18px] font-semibold tracking-tight" style="color: var(--ink-1);">Editează rutina</h3>
+      <button onclick="closeSheet()" class="w-8 h-8 rounded-full flex items-center justify-center pressable" style="background: var(--surface-3); color: var(--ink-2);" aria-label="Închide">✕</button>
     </div>
+
+    <div class="mb-5">
+      <input type="text" value="${escapeAttr(routineDraft.name)}" oninput="routineDraft.name=this.value" placeholder="Nume rutină" class="w-full text-[20px] font-semibold tracking-tight bg-transparent outline-none pb-2 mb-3" style="color: var(--ink-1); border-bottom: 1px solid var(--hairline);" />
+      <div class="flex items-center gap-2">
+        <div class="flex-1 flex items-center gap-2 px-3.5 h-9 rounded-full" style="background: var(--bg); border: 1px solid var(--hairline);">
+          <span class="text-[10px] uppercase tracking-[0.12em] shrink-0" style="color: var(--ink-3);">Zi</span>
+          <input type="text" value="${escapeAttr(routineDraft.tag)}" oninput="routineDraft.tag=this.value" class="w-full bg-transparent text-xs outline-none" style="color: var(--ink-2);" />
+        </div>
+        <div class="flex items-center gap-1.5 px-3.5 h-9 rounded-full shrink-0" style="background: var(--bg); border: 1px solid var(--hairline);">
+          <input type="number" inputmode="numeric" value="${routineDraft.duration}" oninput="routineDraft.duration=Math.max(1, parseInt(this.value,10)||45)" class="w-10 bg-transparent text-xs font-semibold text-center tabular outline-none" style="color: var(--ink-1);" />
+          <span class="text-[11px]" style="color: var(--ink-3);">min</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between mb-2.5 px-1">
+      <span class="kicker">Exerciții</span>
+      <span class="text-xs tabular" style="color: var(--ink-3);">${routineDraft.exercises.length}</span>
+    </div>
+
+    <div class="rounded-[24px] overflow-hidden mb-3" style="background: var(--bg); border: 1px solid var(--hairline);">
+      ${routineDraft.exercises.length === 0 ? `
+        <div class="px-4 py-7 text-center text-xs" style="color: var(--ink-3);">Niciun exercițiu în această rutină.</div>
+      ` : routineDraft.exercises.map((item, idx) => {
+        const displayName = item.name.trim() || 'Exercițiu nou';
+        const first = item.setList[0] || { kg: 0, reps: 10 };
+        const allSame = item.setList.every(s => s.kg === first.kg && s.reps === first.reps);
+        const summary = allSame
+          ? `${item.setList.length} seturi · ${first.reps} rep · ${first.kg} kg`
+          : `${item.setList.length} seturi · ${first.kg}–${item.setList[item.setList.length - 1].kg} kg`;
+        return `
+          <div class="flex items-center px-3.5 py-3 gap-3" style="${idx > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
+            <button onclick="openDraftExerciseEditor(${idx})" class="flex-1 flex items-center gap-3 min-w-0 text-left pressable">
+              <div class="w-10 h-10 rounded-[13px] shrink-0 flex items-center justify-center" style="background: var(--surface-2); border: 1px solid rgba(255,255,255,0.06);">
+                ${getMuscleThumbSVG(item.group)}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-[14px] font-medium truncate" style="color: var(--ink-1);">${displayName}</div>
+                <div class="text-[11.5px] tabular mt-0.5 truncate" style="color: var(--ink-3);">${summary} · ${item.rest}s</div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" style="color: var(--ink-3);"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 mb-5">
+      <button onclick="routineSheetView='picker'; renderEditRoutineSheet();" class="h-10 rounded-full text-xs font-medium pressable" style="background: var(--surface-2); color: var(--ink-1); border: 1px solid var(--hairline);">+ Din bibliotecă</button>
+      <button onclick="addCustomExerciseToDraft()" class="h-10 rounded-full text-xs font-semibold pressable" style="background: var(--sand-dim); color: var(--sand);">+ Exercițiu nou</button>
+    </div>
+
     <div class="grid grid-cols-2 gap-2.5">
-      <button onclick="deleteRoutine('${r.id}')" class="h-12 rounded-full text-xs font-semibold pressable" style="background: var(--surface-2); color: var(--danger);">Șterge</button>
-      <button onclick="saveRoutineName('${r.id}')" class="h-12 rounded-full text-sm font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Salvează</button>
+      <button onclick="deleteRoutine('${routineDraft.id}')" class="h-12 rounded-full text-xs font-semibold pressable" style="background: var(--surface-2); color: var(--danger);">Șterge rutina</button>
+      <button onclick="saveRoutineDraft()" class="h-12 rounded-full text-sm font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Salvează</button>
     </div>
   `);
 }
 
-function saveRoutineName(id) {
-  const r = state.routines.find(x => x.id === id);
-  const val = document.getElementById('erName').value.trim();
-  if (r && val) r.name = val;
+function closeDraftExerciseEditor() {
+  if (routineDraft && editingDraftExIdx >= 0) {
+    const item = routineDraft.exercises[editingDraftExIdx];
+    if (item && item.isNew && !item.name.trim()) {
+      routineDraft.exercises.splice(editingDraftExIdx, 1);
+    }
+  }
+  editingDraftExIdx = -1;
+  routineSheetView = 'list';
+  renderEditRoutineSheet();
+}
+
+function doneDraftExerciseEditor() {
+  if (routineDraft && editingDraftExIdx >= 0) {
+    const item = routineDraft.exercises[editingDraftExIdx];
+    if (item && !item.name.trim()) {
+      showToast('Introdu numele exercițiului');
+      const inp = document.getElementById('draftExNameInput');
+      if (inp) inp.focus();
+      return;
+    }
+  }
+  editingDraftExIdx = -1;
+  routineSheetView = 'list';
+  renderEditRoutineSheet();
+}
+
+function addDraftSet(exIdx) {
+  const item = routineDraft && routineDraft.exercises[exIdx];
+  if (!item) return;
+  const last = item.setList[item.setList.length - 1] || { kg: 20, reps: 10 };
+  item.setList.push({ kg: last.kg, reps: last.reps });
+  renderEditRoutineSheet();
+}
+
+function removeDraftSet(exIdx) {
+  const item = routineDraft && routineDraft.exercises[exIdx];
+  if (!item || item.setList.length <= 1) return;
+  item.setList.pop();
+  renderEditRoutineSheet();
+}
+
+function buildRoutinePickerItemsHTML(list) {
+  if (!list.length) {
+    return `<div class="px-4 py-6 text-center text-xs" style="color: var(--ink-3);">Niciun exercițiu găsit.</div>`;
+  }
+  return list.map((ex, i) => `
+    <button onclick="addLibraryExerciseToDraft('${ex.id}')" class="w-full px-3.5 py-3 flex items-center justify-between text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
+      <div class="flex items-center gap-3 min-w-0 pr-2">
+        <div class="w-9 h-9 rounded-[11px] shrink-0 flex items-center justify-center" style="background: var(--surface-2);">
+          ${getMuscleThumbSVG(ex.group)}
+        </div>
+        <div class="min-w-0">
+          <div class="text-[13.5px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
+          <div class="text-[11px] mt-0.5" style="color: var(--ink-3);">${ex.group} · ${ex.equipment} · ${ex.defaultRest}s</div>
+        </div>
+      </div>
+      <span class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold shrink-0" style="background: var(--sand-dim); color: var(--sand);">+</span>
+    </button>
+  `).join('');
+}
+
+function updateRoutinePickerList() {
+  const el = document.getElementById('routinePickerList');
+  if (!el) return;
+  const filtered = state.exercises.filter(e => {
+    const mg = routinePickerFilter === 'Toate' || e.group === routinePickerFilter;
+    const mq = e.name.toLowerCase().includes(routinePickerSearch.toLowerCase());
+    return mg && mq;
+  });
+  el.innerHTML = buildRoutinePickerItemsHTML(filtered);
+}
+
+function addLibraryExerciseToDraft(exId) {
+  if (!routineDraft) return;
+  const ex = getEx(exId);
+  const lastKg = ex.series && ex.series.length ? ex.series[ex.series.length - 1] : 20;
+  routineDraft.exercises.push({
+    exId: ex.id,
+    name: ex.name,
+    group: ex.group,
+    equipment: ex.equipment || 'Liber',
+    isNew: false,
+    rest: ex.defaultRest || 90,
+    setList: [
+      { kg: lastKg, reps: 10 },
+      { kg: lastKg, reps: 10 },
+      { kg: lastKg, reps: 10 }
+    ]
+  });
+  editingDraftExIdx = routineDraft.exercises.length - 1;
+  routineSheetView = 'exercise';
+  renderEditRoutineSheet();
+}
+
+function addCustomExerciseToDraft() {
+  if (!routineDraft) return;
+  const defaultGroup = routineDraft.exercises.length
+    ? routineDraft.exercises[0].group
+    : 'Piept';
+  routineDraft.exercises.push({
+    exId: 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    name: '',
+    group: defaultGroup,
+    equipment: 'Custom',
+    isNew: true,
+    rest: 90,
+    setList: [
+      { kg: 20, reps: 10 },
+      { kg: 20, reps: 10 },
+      { kg: 20, reps: 10 }
+    ]
+  });
+  editingDraftExIdx = routineDraft.exercises.length - 1;
+  routineSheetView = 'exercise';
+  renderEditRoutineSheet();
+  setTimeout(() => {
+    const inp = document.getElementById('draftExNameInput');
+    if (inp) inp.focus();
+  }, 50);
+}
+
+function removeDraftExercise(idx) {
+  if (!routineDraft) return;
+  routineDraft.exercises.splice(idx, 1);
+  editingDraftExIdx = -1;
+  routineSheetView = 'list';
+  renderEditRoutineSheet();
+}
+
+function saveRoutineDraft() {
+  if (!routineDraft) return;
+  const rIdx = state.routines.findIndex(x => x.id === routineDraft.id);
+  if (rIdx === -1) return;
+  const r = state.routines[rIdx];
+  const newName = routineDraft.name.trim();
+  if (newName) r.name = newName;
+  r.tag = routineDraft.tag.trim() || r.tag;
+  r.duration = Math.max(1, parseInt(routineDraft.duration, 10) || r.duration);
+
+  const savedExercises = [];
+  for (const item of routineDraft.exercises) {
+    const cleanName = (item.name || '').trim();
+    if (!cleanName) continue;
+    const planSets = (item.setList && item.setList.length ? item.setList : [{ kg: 20, reps: 10 }]).map(s => ({
+      kg: Math.max(0, parseFloat(s.kg) || 0),
+      reps: Math.max(1, parseInt(s.reps, 10) || 10)
+    }));
+    const lastSet = planSets[planSets.length - 1];
+    let exId = item.exId;
+    const existing = state.exercises.find(e => e.id === exId);
+
+    if (item.isNew || !existing) {
+      exId = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+      const est = Math.round(lastSet.kg * (1 + lastSet.reps / 30));
+      state.exercises.push({
+        id: exId,
+        name: cleanName,
+        group: item.group || 'Piept',
+        equipment: item.equipment || 'Custom',
+        defaultRest: item.rest || 90,
+        series: [lastSet.kg, lastSet.kg],
+        dates: [getTodayLabel(), getTodayLabel()],
+        bestSet: `${lastSet.kg} kg × ${lastSet.reps}`,
+        est1RM: est
+      });
+    } else if (cleanName !== existing.name || item.group !== existing.group) {
+      const usedElsewhere = state.routines.some(
+        other => other.id !== r.id && other.exercises.some(oe => oe.exId === existing.id)
+      );
+      if (usedElsewhere) {
+        exId = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const est = Math.round(lastSet.kg * (1 + lastSet.reps / 30));
+        state.exercises.push({
+          id: exId,
+          name: cleanName,
+          group: item.group || existing.group,
+          equipment: existing.equipment || 'Custom',
+          defaultRest: item.rest || existing.defaultRest || 90,
+          series: existing.series ? [...existing.series] : [lastSet.kg, lastSet.kg],
+          dates: existing.dates ? [...existing.dates] : [getTodayLabel(), getTodayLabel()],
+          bestSet: `${lastSet.kg} kg × ${lastSet.reps}`,
+          est1RM: est
+        });
+      } else {
+        existing.name = cleanName;
+        existing.group = item.group || existing.group;
+        existing.defaultRest = item.rest || existing.defaultRest;
+      }
+    }
+
+    savedExercises.push({
+      exId,
+      sets: planSets.length,
+      reps: lastSet.reps,
+      kg: lastSet.kg,
+      rest: Math.max(0, parseInt(item.rest, 10) || 90),
+      planSets
+    });
+  }
+
+  r.exercises = savedExercises;
+  routineDraft = null;
   saveState();
   closeSheet();
-  closeWorkoutDetail();
   render();
-  showToast('Rutina a fost actualizată');
+  const ov = document.getElementById('workoutDetailOverlay');
+  if (ov && !ov.classList.contains('hidden')) {
+    openWorkoutDetail(rIdx);
+  }
+  showToast('Rutina a fost salvată');
+}
+
+function saveRoutineName(id) {
+  saveRoutineDraft();
 }
 
 function deleteRoutine(id) {

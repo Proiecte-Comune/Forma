@@ -213,6 +213,145 @@ html, body {
 .detail-overlay { z-index: 35; }
 .live-overlay { z-index: 40; }
 
+.live-overlay.live-launch-anim {
+  animation: liveLaunch 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes liveLaunch {
+  0% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.95);
+    filter: brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* Slide to Start CTA */
+.slide-start-track {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slide-start-track:active {
+  cursor: grabbing;
+}
+
+.slide-start-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: linear-gradient(90deg, rgba(230, 217, 197, 0.16), rgba(230, 217, 197, 0.34));
+  border-radius: 9999px;
+  pointer-events: none;
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slide-start-track.is-dragging .slide-start-fill,
+.slide-start-track.is-dragging .slide-start-thumb,
+.slide-start-track.is-dragging .slide-start-label {
+  transition: none !important;
+}
+
+.slide-start-thumb {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: var(--sand);
+  color: var(--sand-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+  transform: translateX(0);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.slide-start-track.is-complete .slide-start-thumb {
+  box-shadow: 0 0 24px rgba(230, 217, 197, 0.55);
+}
+
+.slide-start-label {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-1);
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.slide-start-chevrons {
+  position: absolute;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.slide-start-chevrons svg {
+  animation: chevronPulse 1.6s ease-in-out infinite;
+}
+
+.slide-start-chevrons svg:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+@keyframes chevronPulse {
+  0%, 100% { opacity: 0.28; transform: translateX(0); }
+  50% { opacity: 0.92; transform: translateX(3px); }
+}
+
+/* Smooth Live Progress Bar Fill */
+.live-progress-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--sand);
+  transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+  overflow: hidden;
+}
+
+.live-progress-fill.is-advancing {
+  box-shadow: 0 0 14px rgba(230, 217, 197, 0.42);
+}
+
+.live-progress-fill.is-advancing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+  animation: progressShimmer 0.75s ease-out forwards;
+}
+
+@keyframes progressShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
 /* Bottom Sheet */
 .sheet-container {
   position: fixed;

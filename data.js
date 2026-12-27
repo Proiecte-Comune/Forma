@@ -139,6 +139,8 @@ function createDefaultState() {
     expandedRoutineId: 'r1',
     statsRange: 'Lună',
     statsMuscleFilter: 'Toate',
+    statsExpandedGroup: null,
+    statsShowAllCharts: false,
     selectedBarIndex: 3,
     selectedMetric: 'weight',
     exercises: JSON.parse(JSON.stringify(INITIAL_EXERCISES)),
