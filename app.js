@@ -2086,9 +2086,29 @@ function openSettingsSheet() {
   `);
 }
 
-// Prevent double-tap / pinch zoom on mobile browsers
+// Prevent all zoom (double-tap, pinch, input focus, ctrl+wheel, ctrl+/-)
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (e.touches && e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 300) {
+    if (!e.target.closest('button, input, select, textarea, a')) e.preventDefault();
+  }
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.metaKey) e.preventDefault();
+}, { passive: false });
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) {
+    e.preventDefault();
+  }
+});
 
 render();

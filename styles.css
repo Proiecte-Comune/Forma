@@ -42,8 +42,13 @@ html, body {
   touch-action: manipulation;
 }
 
-button, a, input, select, .pressable {
+button, a, input, select, textarea, .pressable {
   touch-action: manipulation;
+}
+
+/* Prevent iOS Safari auto-zoom when focusing inputs (< 16px triggers zoom) */
+input, select, textarea {
+  font-size: 16px !important;
 }
 
 .tabular { font-variant-numeric: tabular-nums; }
