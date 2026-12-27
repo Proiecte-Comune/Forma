@@ -1,0 +1,11 @@
+{
+  "name": "FORMA — Fitness & Strength Tracking",
+  "short_name": "FORMA",
+  "description": "Aplicație mobilă minimalistă pentru urmărirea antrenamentelor, rutine, progresie de forță și măsurători corporale.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080A",
+  "theme_color": "#08080A",
+  "lang": "ro"
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#08080A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FORMA" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2308080A%27/%3E%3Cpath d=%27M7 10h18M7 16h12M7 22h7%27 stroke=%27%23E6D9C5%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E" />
+  <title>FORMA — Fitness & Strength Tracking</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Toast -->
+    <div id="toast" class="toast-bar hidden" role="status" aria-live="polite"></div>
+
+    <!-- Main Scroll Content -->
+    <main class="main-scroll" id="mainScroll">
+      <div id="viewRoot"></div>
+    </main>
+
+    <!-- Floating Mini Active Workout Bar -->
+    <div id="miniLiveBar" class="mini-live-wrap hidden">
+      <button onclick="resumeLiveWorkout()" class="w-full px-3.5 py-2.5 rounded-full flex items-center justify-between pressable" style="background: rgba(24,24,29,0.95); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(230,217,197,0.34); box-shadow: 0 12px 32px rgba(0,0,0,0.6);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background: var(--sand); color: var(--sand-text);">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+          </div>
+          <div class="text-left min-w-0">
+            <div class="text-xs font-semibold truncate" style="color: var(--ink-1);" id="miniLiveTitle">Sesiune activă</div>
+            <div class="text-[11px] tabular" style="color: var(--ink-2);" id="miniLiveMeta">0 kg</div>
+          </div>
+        </div>
+        <span class="text-xs font-semibold tabular px-3 py-1 rounded-full shrink-0" style="background: var(--sand-dim); color: var(--sand);" id="miniLiveTimer">00:00</span>
+      </button>
+    </div>
+
+    <!-- Floating Circular Pill Dock -->
+    <div class="dock-wrapper">
+      <nav class="floating-dock" aria-label="Navigare principală">
+        <button onclick="navigate('home')" data-tab="home" aria-label="Acasă" class="dock-btn pressable">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+        </button>
+        <button onclick="navigate('routines')" data-tab="routines" aria-label="Rutine" class="dock-btn pressable">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 8v8M17 8v8M7 12h10"/></svg>
+        </button>
+        <button onclick="openLiveWorkout(state.selectedSplitIndex)" aria-label="Start antrenament" class="dock-btn dock-btn-plus pressable">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button onclick="navigate('stats')" data-tab="stats" aria-label="Statistici" class="dock-btn pressable">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        </button>
+        <button onclick="navigate('body')" data-tab="body" aria-label="Măsurători" class="dock-btn pressable">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h3.5l2.5-6 4 12 2.5-6H20"/></svg>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Workout Detail Fullscreen Overlay -->
+    <div id="workoutDetailOverlay" class="fullscreen-overlay detail-overlay hidden"></div>
+
+    <!-- Workout LIVE Fullscreen Overlay -->
+    <div id="liveOverlay" class="fullscreen-overlay live-overlay hidden"></div>
+
+    <!-- Bottom Sheet Modal -->
+    <div id="sheetContainer" class="sheet-container hidden">
+      <div class="sheet-backdrop" onclick="closeSheet()"></div>
+      <div id="sheetBody" class="sheet-panel"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
