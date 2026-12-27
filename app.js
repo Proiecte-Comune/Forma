@@ -10,6 +10,7 @@ function getRomaniaNowParts() {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Bucharest',
     weekday: 'short',
+    year: 'numeric',
     day: 'numeric',
     month: 'numeric',
     hour: 'numeric',
@@ -20,10 +21,29 @@ function getRomaniaNowParts() {
   const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   return {
     weekday: dayMap[map.weekday] ?? new Date().getDay(),
+    year: parseInt(map.year, 10),
     day: parseInt(map.day, 10),
     month: parseInt(map.month, 10) - 1,
     hour: parseInt(map.hour, 10) % 24
   };
+}
+
+function getRomaniaWeekDays() {
+  const { year, month, day, weekday } = getRomaniaNowParts();
+  const labels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const mondayOffset = weekday === 0 ? -6 : 1 - weekday; // Monday = 0 ... Sunday = 6
+  const todayIndex = weekday === 0 ? 6 : weekday - 1;
+  const todayDate = new Date(year, month, day);
+  return labels.map((label, idx) => {
+    const d = new Date(todayDate);
+    d.setDate(todayDate.getDate() + mondayOffset + idx);
+    const diffFromToday = idx - todayIndex; // <= 0 for today and past days
+    const heatIdx = 29 + diffFromToday;
+    const done = diffFromToday <= 0 && heatIdx >= 0 && heatIdx < state.heatmap.length
+      ? Boolean(state.heatmap[heatIdx])
+      : false;
+    return { label, num: d.getDate(), done, today: idx === todayIndex };
+  });
 }
 
 function getTodayLabel() {
@@ -359,21 +379,27 @@ function renderHome() {
         <button onclick="navigate('routines')" class="text-xs font-medium pressable" style="color: var(--ink-3);">Programe ›</button>
       </div>
       <div class="grid grid-cols-7 gap-1.5">
-        ${DAYS.map((d, i) => {
-          const sel = i === state.selectedDayIndex;
-          const trained = !isEmpty && d.done;
-          return `
-            <button onclick="state.selectedDayIndex=${i}; saveState(); render();"
-              class="flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-full pressable transition-all"
-              style="background:${sel ? 'var(--sand-dim)' : 'var(--surface-1)'}; border:1px solid ${sel ? 'rgba(230,217,197,0.5)' : 'var(--hairline)'};">
-              <span class="text-[10.5px] font-medium" style="color:${sel ? 'var(--sand)' : 'var(--ink-3)'};">${d.label}</span>
-              <span class="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-semibold tabular"
-                style="background:${trained ? 'var(--sand)' : 'transparent'}; color:${trained ? 'var(--sand-text)' : (sel ? 'var(--ink-1)' : 'var(--ink-2)')};">
-                ${trained ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>` : d.num}
-              </span>
-            </button>
-          `;
-        }).join('')}
+        ${(() => {
+          const weekDays = getRomaniaWeekDays();
+          const activeDayIdx = typeof state.selectedDayIndex === 'number' && state.selectedDayIndex >= 0 && state.selectedDayIndex < 7
+            ? state.selectedDayIndex
+            : weekDays.findIndex(x => x.today);
+          return weekDays.map((d, i) => {
+            const isSelected = d.today;
+            const trained = !isEmpty && d.done;
+            return `
+              <button onclick="state.selectedDayIndex=${i}; saveState(); render();"
+                class="flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-full pressable transition-all"
+                style="background:${isSelected ? 'var(--sand-dim)' : 'var(--surface-1)'}; border:1px solid ${isSelected ? 'rgba(230,217,197,0.5)' : 'var(--hairline)'};">
+                <span class="text-[10.5px] font-medium" style="color:${isSelected ? 'var(--sand)' : 'var(--ink-3)'};">${d.label}</span>
+                <span class="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-semibold tabular"
+                  style="background:${trained ? 'var(--sand)' : 'transparent'}; color:${trained ? 'var(--sand-text)' : (isSelected ? 'var(--ink-1)' : 'var(--ink-2)')};">
+                  ${trained ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>` : d.num}
+                </span>
+              </button>
+            `;
+          }).join('');
+        })()}
       </div>
     </section>
 
@@ -514,7 +540,8 @@ function renderHome() {
       </div>
       ${(() => {
         const selIdx = typeof state.selectedHeatmapDay === 'number' ? state.selectedHeatmapDay : 29;
-        const baseDate = new Date(2026, 11, 28); // Luni, 28 Decembrie 2026
+        const { year, month, day } = getRomaniaNowParts();
+        const baseDate = new Date(year, month, day);
         const roMonths = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const selDate = new Date(baseDate);
         selDate.setDate(baseDate.getDate() - (29 - selIdx));
