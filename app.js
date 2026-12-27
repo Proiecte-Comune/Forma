@@ -2086,4 +2086,9 @@ function openSettingsSheet() {
   `);
 }
 
+// Prevent double-tap / pinch zoom on mobile browsers
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
 render();

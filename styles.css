@@ -39,6 +39,11 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: none;
   min-height: 100dvh;
+  touch-action: manipulation;
+}
+
+button, a, input, select, .pressable {
+  touch-action: manipulation;
 }
 
 .tabular { font-variant-numeric: tabular-nums; }
