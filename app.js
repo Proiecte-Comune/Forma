@@ -682,11 +682,13 @@ function openWorkoutDetail(routineIndex) {
   state.selectedSplitIndex = state.routines.indexOf(r);
   saveState();
 
+  const heroExId = r.exercises[0] ? r.exercises[0].exId : 'bench';
+  const heroImg = getExerciseImage(heroExId);
   const ov = document.getElementById('workoutDetailOverlay');
   ov.innerHTML = `
     <div class="flex-1 overflow-y-auto no-scrollbar relative" style="background: var(--bg); padding-bottom: calc(var(--safe-bottom) + 32px);">
       <div class="hero-banner relative w-full h-[350px] overflow-hidden select-none">
-        <img src="${WORKOUT_HERO_URI}" alt="${r.name}" class="w-full h-full object-cover object-top" style="filter: contrast(1.06) brightness(0.86);" />
+        <img src="${heroImg}" alt="${r.name}" onerror="this.onerror=null; this.src='${WORKOUT_HERO_URI}';" class="w-full h-full object-cover" style="object-position: 50% 34%; filter: contrast(1.06) brightness(0.86);" />
         <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.52) 0%, rgba(8,8,10,0.08) 32%, rgba(8,8,10,0.72) 78%, #08080A 100%);"></div>
 
         <div class="absolute left-5 right-5 flex items-center justify-between z-10" style="top: calc(var(--safe-top) + 14px);">
@@ -722,8 +724,8 @@ function openWorkoutDetail(routineIndex) {
             const ex = getEx(item.exId);
             return `
               <button onclick="openExerciseChartSheet('${ex.id}')" class="w-full px-4 py-3.5 flex items-center gap-3.5 text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
-                <div class="w-11 h-11 rounded-[14px] shrink-0 flex items-center justify-center" style="background: linear-gradient(145deg, #1E1E23, #111114); border: 1px solid rgba(255,255,255,0.08);">
-                  ${getMuscleThumbSVG(ex.group)}
+                <div class="w-12 h-12 rounded-[14px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+                  <img src="${getExerciseImage(ex.id)}" alt="${ex.name}" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="text-[14.5px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
@@ -945,7 +947,7 @@ function getExerciseImage(exId) {
   const map = {
     bench: 'assets/exercises/bench.jpg',
     incline_db: 'assets/exercises/incline_db.jpg',
-    dips: 'assets/exercises/bench.jpg',
+    dips: 'assets/exercises/dips.jpg',
     cable_fly: 'assets/exercises/incline_db.jpg',
     lat_pulldown: 'assets/exercises/lat_pulldown.jpg',
     barbell_row: 'assets/exercises/barbell_row.jpg',
@@ -958,7 +960,7 @@ function getExerciseImage(exId) {
     ohp: 'assets/exercises/ohp.jpg',
     lat_raise: 'assets/exercises/lat_raise.jpg',
     bicep_curl: 'assets/exercises/bicep_curl.jpg',
-    tricep_push: 'assets/exercises/bicep_curl.jpg'
+    tricep_push: 'assets/exercises/tricep_push.jpg'
   };
   return map[exId] || 'assets/hero-upper.jpg';
 }
