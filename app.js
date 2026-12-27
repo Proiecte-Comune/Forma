@@ -948,7 +948,7 @@ function getExerciseImage(exId) {
     bench: 'assets/exercises/bench.jpg',
     incline_db: 'assets/exercises/incline_db.jpg',
     dips: 'assets/exercises/dips.jpg',
-    cable_fly: 'assets/exercises/incline_db.jpg',
+    cable_fly: 'assets/exercises/cable_fly.jpg',
     lat_pulldown: 'assets/exercises/lat_pulldown.jpg',
     barbell_row: 'assets/exercises/barbell_row.jpg',
     db_row: 'assets/exercises/db_row.jpg',
