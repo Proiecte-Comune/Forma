@@ -952,7 +952,7 @@ function getExerciseImage(exId) {
     lat_pulldown: 'assets/exercises/lat_pulldown.jpg',
     barbell_row: 'assets/exercises/barbell_row.jpg',
     db_row: 'assets/exercises/db_row.jpg',
-    pullups: 'assets/exercises/lat_pulldown.jpg',
+    pullups: 'assets/exercises/pullups.jpg',
     squat: 'assets/exercises/squat.jpg',
     rdl: 'assets/exercises/rdl.jpg',
     leg_press: 'assets/exercises/leg_press.jpg',
