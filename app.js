@@ -654,9 +654,11 @@ function renderRoutines() {
       </div>
       <div class="space-y-2 mb-4">
         ${filteredEx.map(ex => `
-          <button onclick="openExerciseChartSheet('${ex.id}')" class="w-full p-3.5 rounded-[22px] flex items-center justify-between text-left pressable card-instrument">
+          <button onclick="openExercisePreviewSheet('${ex.id}')" class="w-full p-3.5 rounded-[22px] flex items-center justify-between text-left pressable card-instrument">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="icon-chip text-[11px] font-semibold" style="color: var(--titanium);">${ex.group.slice(0, 2).toUpperCase()}</div>
+              <div class="w-12 h-12 rounded-[14px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+                <img src="${getExerciseImage(ex.id)}" alt="${escapeAttr(ex.name)}" loading="lazy" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
+              </div>
               <div class="min-w-0">
                 <div class="text-[14px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
                 <div class="text-[11px] mt-0.5" style="color: var(--ink-3);">${ex.group} · ${ex.equipment} · pauză ${ex.defaultRest}s</div>
@@ -723,7 +725,7 @@ function openWorkoutDetail(routineIndex) {
           ${r.exercises.map((item, i) => {
             const ex = getEx(item.exId);
             return `
-              <button onclick="openExerciseChartSheet('${ex.id}')" class="w-full px-4 py-3.5 flex items-center gap-3.5 text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
+              <button onclick="openExercisePreviewSheet('${ex.id}')" class="w-full px-4 py-3.5 flex items-center gap-3.5 text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
                 <div class="w-12 h-12 rounded-[14px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
                   <img src="${getExerciseImage(ex.id)}" alt="${ex.name}" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
                 </div>
@@ -1445,6 +1447,35 @@ function openSheet(html) {
 
 function closeSheet() { document.getElementById('sheetContainer').classList.add('hidden'); }
 
+function openExercisePreviewSheet(exId) {
+  const ex = getEx(exId);
+  const imgSrc = getExerciseImage(ex.id);
+  openSheet(`
+    <div class="flex items-start justify-between mb-4">
+      <div class="min-w-0 pr-3">
+        <div class="text-[11px] uppercase tracking-[0.12em] mb-1" style="color: var(--ink-3);">${ex.group} · ${ex.equipment} · pauză ${ex.defaultRest}s</div>
+        <h3 class="text-xl font-semibold truncate" style="color: var(--ink-1);">${ex.name}</h3>
+      </div>
+      <button onclick="closeSheet()" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 pressable" style="background: var(--surface-3); color: var(--ink-2);" aria-label="Închide">✕</button>
+    </div>
+    <div class="relative w-full aspect-[4/3] rounded-[24px] overflow-hidden mb-4" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+      <img src="${imgSrc}" alt="${escapeAttr(ex.name)}" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
+      <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(180deg, rgba(8,8,10,0) 60%, rgba(8,8,10,0.45) 100%);"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2.5 mb-4">
+      <div class="p-3.5 rounded-[20px]" style="background: var(--surface-2);">
+        <div class="text-[11px] mb-1" style="color: var(--ink-3);">1RM estimat</div>
+        <div class="text-lg font-semibold tabular" style="color: var(--sand);">${ex.est1RM} kg</div>
+      </div>
+      <div class="p-3.5 rounded-[20px]" style="background: var(--surface-2);">
+        <div class="text-[11px] mb-1" style="color: var(--ink-3);">Cel mai bun set</div>
+        <div class="text-lg font-semibold tabular" style="color: var(--ink-1);">${ex.bestSet}</div>
+      </div>
+    </div>
+    <button onclick="closeSheet()" class="w-full h-12 rounded-full text-sm font-semibold pressable" style="background: var(--sand); color: var(--sand-text);">Închide</button>
+  `);
+}
+
 function openExerciseChartSheet(exId) {
   const ex = getEx(exId);
   const entries = ex.dates.map((d, i) => ({ date: d, value: ex.series[i] }));
@@ -1760,8 +1791,8 @@ function renderEditRoutineSheet() {
         return `
           <div class="flex items-center px-3.5 py-3 gap-3" style="${idx > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
             <button onclick="openDraftExerciseEditor(${idx})" class="flex-1 flex items-center gap-3 min-w-0 text-left pressable">
-              <div class="w-10 h-10 rounded-[13px] shrink-0 flex items-center justify-center" style="background: var(--surface-2); border: 1px solid rgba(255,255,255,0.06);">
-                ${getMuscleThumbSVG(item.group)}
+              <div class="w-10 h-10 rounded-[13px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+                <img src="${getExerciseImage(item.exId)}" alt="${escapeAttr(displayName)}" loading="lazy" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
               </div>
               <div class="flex-1 min-w-0">
                 <div class="text-[14px] font-medium truncate" style="color: var(--ink-1);">${displayName}</div>
@@ -1835,8 +1866,8 @@ function buildRoutinePickerItemsHTML(list) {
   return list.map((ex, i) => `
     <button onclick="addLibraryExerciseToDraft('${ex.id}')" class="w-full px-3.5 py-3 flex items-center justify-between text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
       <div class="flex items-center gap-3 min-w-0 pr-2">
-        <div class="w-9 h-9 rounded-[11px] shrink-0 flex items-center justify-center" style="background: var(--surface-2);">
-          ${getMuscleThumbSVG(ex.group)}
+        <div class="w-10 h-10 rounded-[12px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+          <img src="${getExerciseImage(ex.id)}" alt="${escapeAttr(ex.name)}" loading="lazy" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
         </div>
         <div class="min-w-0">
           <div class="text-[13.5px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
