@@ -697,9 +697,6 @@ function openWorkoutDetail(routineIndex) {
   const tagParts = (r.tag || '').split('·').map(s => s.trim()).filter(Boolean);
   const heroWord = (tagParts[1] || r.name.split('·')[0] || 'FORMA').toUpperCase();
   const heroSub = tagParts[0] ? `${tagParts[0].toUpperCase()} · FORMA STUDIO` : 'FORMA STUDIO';
-  const totalSets = r.exercises.reduce((acc, item) => acc + (parseInt(item.sets, 10) || 0), 0);
-  const avatarItems = r.exercises.slice(0, 3);
-  const extraCount = Math.max(0, r.exercises.length - 3);
 
   const ov = document.getElementById('workoutDetailOverlay');
   ov.innerHTML = `
@@ -726,27 +723,7 @@ function openWorkoutDetail(routineIndex) {
 
       <!-- Overlapping Crisp White Rounded Sheet -->
       <div class="relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-5" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
-        <!-- Mini Meta Row (top of white sheet, before exercises) -->
-        <div class="grid grid-cols-2 items-center px-2 pb-4 mb-4" style="border-bottom: 1px solid rgba(17,17,19,0.08);">
-          <div class="pr-3">
-            <div class="text-[11px] font-medium mb-2" style="color: #8E8E95;">Exerciții incluse</div>
-            <div class="flex items-center -space-x-2">
-              ${avatarItems.map(item => `
-                <div class="w-8 h-8 rounded-full overflow-hidden shrink-0" style="border: 2px solid #FBFBF9; background: #141418;">
-                  <img src="${getExerciseImage(item.exId)}" alt="" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 25%;" />
-                </div>
-              `).join('')}
-              ${extraCount > 0 ? `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10.5px] font-semibold shrink-0 tabular" style="background: #111113; color: #FFFFFF; border: 2px solid #FBFBF9;">+${extraCount}</div>` : ''}
-            </div>
-          </div>
-          <div class="pl-4" style="border-left: 1px solid rgba(17,17,19,0.1);">
-            <div class="text-[11px] font-medium mb-1" style="color: #8E8E95;">Durată estimată</div>
-            <div class="text-[17px] font-semibold tabular leading-tight" style="color: #111113;">~${r.duration} min</div>
-            <div class="text-[11.5px] tabular mt-0.5" style="color: #6B6B73;">${totalSets} seturi totale</div>
-          </div>
-        </div>
-
-        <!-- Full-Width Swipe-to-Start Button (below meta row, before exercises) -->
+        <!-- Full-Width Swipe-to-Start Button (top of white sheet, before exercises) -->
         <div id="detailSlideStart" class="slide-start-track mb-5" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="slide-start-fill" id="detailSlideFill"></div>
           <div class="slide-start-thumb" id="detailSlideThumb" style="width: 46px; height: 46px; left: 6px; top: 5px;">
