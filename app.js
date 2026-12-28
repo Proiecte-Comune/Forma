@@ -722,7 +722,7 @@ function openWorkoutDetail(routineIndex) {
       </div>
 
       <!-- Overlapping Crisp White Rounded Sheet -->
-      <div class="relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-5" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
+      <div class="detail-white-sheet relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-5" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
         <!-- Full-Width Swipe-to-Start Button (top of white sheet, before exercises) -->
         <div id="detailSlideStart" class="slide-start-track mb-5" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="slide-start-fill" id="detailSlideFill"></div>
@@ -762,15 +762,31 @@ function openWorkoutDetail(routineIndex) {
       </div>
     </div>
   `;
-  ov.classList.remove('hidden');
+  clearTimeout(window.__detailCloseTimer);
+  ov.classList.remove('hidden', 'is-closing', 'is-entering');
+  void ov.offsetWidth;
+  ov.classList.add('is-entering');
   initSlideToStart('detailSlide', () => {
-    closeWorkoutDetail();
+    closeWorkoutDetail(true);
     launchLiveWorkoutWithAnim(state.selectedSplitIndex);
   }, 6);
 }
 
-function closeWorkoutDetail() {
-  document.getElementById('workoutDetailOverlay').classList.add('hidden');
+function closeWorkoutDetail(instant) {
+  const ov = document.getElementById('workoutDetailOverlay');
+  if (!ov || ov.classList.contains('hidden')) return;
+  clearTimeout(window.__detailCloseTimer);
+  if (instant) {
+    ov.classList.remove('is-entering', 'is-closing');
+    ov.classList.add('hidden');
+    return;
+  }
+  ov.classList.remove('is-entering');
+  ov.classList.add('is-closing');
+  window.__detailCloseTimer = setTimeout(() => {
+    ov.classList.remove('is-closing');
+    ov.classList.add('hidden');
+  }, 240);
 }
 
 // =========================================================
@@ -1463,14 +1479,33 @@ function renderBody() {
 // MODAL BOTTOM SHEETS
 // =========================================================
 function openSheet(html) {
+  const container = document.getElementById('sheetContainer');
+  clearTimeout(window.__sheetCloseTimer);
   document.getElementById('sheetBody').innerHTML = `
     <div class="pt-3 pb-1 flex justify-center shrink-0"><div class="w-10 h-1 rounded-full" style="background: rgba(255,255,255,0.18);"></div></div>
     <div class="overflow-y-auto no-scrollbar px-5 pb-7 pt-2">${html}</div>
   `;
-  document.getElementById('sheetContainer').classList.remove('hidden');
+  container.classList.remove('hidden', 'is-closing', 'is-entering');
+  void container.offsetWidth;
+  container.classList.add('is-entering');
 }
 
-function closeSheet() { document.getElementById('sheetContainer').classList.add('hidden'); }
+function closeSheet(instant) {
+  const container = document.getElementById('sheetContainer');
+  if (!container || container.classList.contains('hidden')) return;
+  clearTimeout(window.__sheetCloseTimer);
+  if (instant) {
+    container.classList.remove('is-entering', 'is-closing');
+    container.classList.add('hidden');
+    return;
+  }
+  container.classList.remove('is-entering');
+  container.classList.add('is-closing');
+  window.__sheetCloseTimer = setTimeout(() => {
+    container.classList.remove('is-closing');
+    container.classList.add('hidden');
+  }, 220);
+}
 
 function openStartWorkoutPickerSheet() {
   const resumeBanner = state.live ? `
@@ -2257,7 +2292,7 @@ window.addEventListener('offline', () => showToast('Mod offline activ'));
 // Register Service Worker & request persistent storage for true offline PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=12').catch(() => {});
   });
 }
 if (typeof requestPersistentStorage === 'function') {

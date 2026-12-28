@@ -218,11 +218,71 @@ input, select, textarea {
   background: var(--bg);
   display: flex;
   flex-direction: column;
-  animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+  animation: detailSpringIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .detail-overlay { z-index: 35; }
 .live-overlay { z-index: 40; }
+
+.detail-overlay.is-entering {
+  animation: detailSpringIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.detail-overlay.is-closing {
+  animation: detailSlideOut 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.detail-overlay.is-entering .hero-banner img {
+  animation: heroSettle 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.detail-overlay.is-entering .detail-white-sheet {
+  animation: detailSheetRise 0.48s cubic-bezier(0.22, 1.04, 0.36, 1) forwards;
+}
+
+@keyframes detailSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes detailSlideOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.98);
+  }
+}
+
+@keyframes heroSettle {
+  0% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes detailSheetRise {
+  0% {
+    opacity: 0.7;
+    transform: translateY(34px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 .live-overlay.live-launch-anim {
   animation: liveLaunch 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -380,6 +440,7 @@ input, select, textarea {
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  animation: backdropFadeIn 0.26s ease-out forwards;
 }
 
 .sheet-panel {
@@ -394,7 +455,76 @@ input, select, textarea {
   display: flex;
   flex-direction: column;
   padding-bottom: var(--safe-bottom);
-  animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+  animation: sheetSpringUp 0.44s cubic-bezier(0.32, 1.12, 0.48, 1) forwards;
+}
+
+.sheet-container.is-entering .sheet-backdrop {
+  animation: backdropFadeIn 0.26s ease-out forwards;
+}
+
+.sheet-container.is-entering .sheet-panel {
+  animation: sheetSpringUp 0.44s cubic-bezier(0.32, 1.12, 0.48, 1) forwards;
+}
+
+.sheet-container.is-closing {
+  pointer-events: none;
+}
+
+.sheet-container.is-closing .sheet-backdrop {
+  animation: backdropFadeOut 0.22s ease-in forwards;
+}
+
+.sheet-container.is-closing .sheet-panel {
+  animation: sheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes backdropFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sheetSpringUp {
+  0% {
+    opacity: 0.6;
+    transform: translateY(100%) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetSlideDown {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-overlay,
+  .detail-overlay.is-entering,
+  .detail-overlay.is-closing,
+  .detail-overlay.is-entering .hero-banner img,
+  .detail-overlay.is-entering .detail-white-sheet,
+  .sheet-backdrop,
+  .sheet-panel,
+  .sheet-container.is-entering .sheet-backdrop,
+  .sheet-container.is-entering .sheet-panel,
+  .sheet-container.is-closing .sheet-backdrop,
+  .sheet-container.is-closing .sheet-panel {
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Toast */
