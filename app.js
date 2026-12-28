@@ -694,65 +694,107 @@ function openWorkoutDetail(routineIndex) {
 
   const heroExId = r.exercises[0] ? r.exercises[0].exId : 'bench';
   const heroImg = getExerciseImage(heroExId);
+  const tagParts = (r.tag || '').split('·').map(s => s.trim()).filter(Boolean);
+  const heroWord = (tagParts[1] || r.name.split('·')[0] || 'FORMA').toUpperCase();
+  const heroSub = tagParts[0] ? `${tagParts[0].toUpperCase()} · FORMA STUDIO` : 'FORMA STUDIO';
+  const totalSets = r.exercises.reduce((acc, item) => acc + (parseInt(item.sets, 10) || 0), 0);
+  const avatarItems = r.exercises.slice(0, 3);
+  const extraCount = Math.max(0, r.exercises.length - 3);
+
   const ov = document.getElementById('workoutDetailOverlay');
   ov.innerHTML = `
-    <div class="flex-1 overflow-y-auto no-scrollbar relative" style="background: var(--bg); padding-bottom: calc(var(--safe-bottom) + 32px);">
-      <div class="hero-banner relative w-full h-[350px] overflow-hidden select-none">
-        <img src="${heroImg}" alt="${r.name}" onerror="this.onerror=null; this.src='${WORKOUT_HERO_URI}';" class="w-full h-full object-cover" style="object-position: 50% 34%; filter: contrast(1.06) brightness(0.86);" />
-        <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.52) 0%, rgba(8,8,10,0.08) 32%, rgba(8,8,10,0.72) 78%, #08080A 100%);"></div>
+    <div class="flex-1 overflow-y-auto no-scrollbar relative flex flex-col" style="background: #FBFBF9;">
+      <!-- Top Dark Hero Image -->
+      <div class="hero-banner relative w-full h-[300px] shrink-0 overflow-hidden select-none" style="background: #0D0D10;">
+        <img src="${heroImg}" alt="${escapeAttr(r.name)}" onerror="this.onerror=null; this.src='${WORKOUT_HERO_URI}';" class="w-full h-full object-cover" style="object-position: 50% 30%; filter: contrast(1.06) brightness(0.68);" />
+        <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(8,8,10,0.45) 0%, rgba(8,8,10,0.18) 45%, rgba(8,8,10,0.72) 100%);"></div>
 
         <div class="absolute left-5 right-5 flex items-center justify-between z-10" style="top: calc(var(--safe-top) + 14px);">
-          <button onclick="closeWorkoutDetail()" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: rgba(20,20,24,0.68); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);" aria-label="Înapoi">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <button onclick="closeWorkoutDetail()" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: rgba(255,255,255,0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.22); color: #FFFFFF;" aria-label="Înapoi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           </button>
-          <button onclick="openEditRoutineSheet('${r.id}')" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: rgba(20,20,24,0.68); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.12); color: var(--ink-1);" aria-label="Opțiuni rutină">
+          <button onclick="openEditRoutineSheet('${r.id}')" class="w-10 h-10 rounded-full flex items-center justify-center pressable" style="background: rgba(255,255,255,0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.22); color: #FFFFFF;" aria-label="Opțiuni rutină">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
           </button>
         </div>
 
-        <div class="absolute bottom-5 left-5 right-5 z-10">
-          <div class="text-[11px] uppercase tracking-[0.14em] mb-1.5" style="color: rgba(230,217,197,0.84);">${r.tag}</div>
-          <h1 class="hero-title text-[32px] leading-[1.1] font-semibold tracking-tight mb-1.5" style="color: var(--ink-1);">${r.name}</h1>
-          <div class="text-[14px] tabular" style="color: rgba(245,245,247,0.72);">${r.exercises.length} exerciții · ~${r.duration} min</div>
+        <div class="absolute inset-x-5 bottom-14 z-10 text-center">
+          <h1 class="text-[44px] leading-none font-light tracking-[0.14em] mb-2.5" style="color: #FFFFFF; text-shadow: 0 4px 20px rgba(0,0,0,0.45);">${heroWord}</h1>
+          <div class="text-[11px] uppercase tracking-[0.26em] font-medium" style="color: rgba(255,255,255,0.82);">${heroSub}</div>
         </div>
       </div>
 
-      <div class="px-5 pt-1 pb-6">
-        <div id="detailSlideStart" class="slide-start-track" style="height: 56px; background: rgba(20,20,24,0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 28px rgba(0,0,0,0.45);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div class="slide-start-fill" id="detailSlideFill"></div>
-          <div class="slide-start-thumb" id="detailSlideThumb">
-            <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+      <!-- Overlapping Crisp White Rounded Sheet -->
+      <div class="relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-4" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
+        <!-- Warm-gray Summary Pill Card -->
+        <div class="rounded-[28px] p-3.5 flex items-center gap-3.5 mb-5" style="background: #ECEAE4;">
+          <div class="w-[74px] h-[74px] rounded-full overflow-hidden shrink-0" style="background: #141418; border: 2px solid #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+            <img src="${heroImg}" alt="${escapeAttr(r.name)}" onerror="this.onerror=null; this.src='${WORKOUT_HERO_URI}';" class="w-full h-full object-cover" style="object-position: 50% 25%;" />
           </div>
-          <span class="slide-start-label pl-6" id="detailSlideLabel">Glisează pentru a începe</span>
-          <div class="slide-start-chevrons" id="detailSlideChevrons" style="color: var(--ink-2);">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          <div class="flex-1 min-w-0">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-[0.04em] mb-1.5" style="background: rgba(17,17,19,0.1); color: #525259;">${r.tag}</span>
+            <h2 class="text-[18px] leading-tight font-semibold tracking-tight truncate" style="color: #111113;">${r.name}</h2>
+            <div class="text-[12px] tabular mt-1" style="color: #63636A;">${r.exercises.length} exerciții · ~${r.duration} min · ${totalSets} seturi</div>
           </div>
         </div>
-      </div>
 
-      <div class="px-5">
-        <div class="flex items-center justify-between mb-3 px-1">
-          <h2 class="text-[17px] font-semibold tracking-tight" style="color: var(--ink-1);">Exerciții</h2>
-          <button onclick="openEditRoutineSheet('${r.id}')" class="text-xs font-medium pressable" style="color: var(--titanium);">Editează</button>
+        <!-- Exercises List on White Card -->
+        <div class="flex items-center justify-between mb-2 px-1.5">
+          <h3 class="text-[15px] font-semibold tracking-tight" style="color: #111113;">Exerciții</h3>
+          <button onclick="openEditRoutineSheet('${r.id}')" class="text-[12.5px] font-medium pressable" style="color: #706B60;">Editează</button>
         </div>
-        <div class="rounded-[26px] overflow-hidden" style="background: var(--surface-1); border: 1px solid var(--hairline);">
+
+        <div class="rounded-[24px] overflow-hidden mb-5" style="background: #FFFFFF; border: 1px solid rgba(17,17,19,0.07); box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
           ${r.exercises.map((item, i) => {
             const ex = getEx(item.exId);
             return `
-              <button onclick="openExercisePreviewSheet('${ex.id}')" class="w-full px-4 py-3.5 flex items-center gap-3.5 text-left pressable" style="${i > 0 ? 'border-top: 1px solid var(--hairline);' : ''}">
-                <div class="w-12 h-12 rounded-[14px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
-                  <img src="${getExerciseImage(ex.id)}" alt="${ex.name}" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
+              <button onclick="openExercisePreviewSheet('${ex.id}')" class="w-full px-3.5 py-3 flex items-center gap-3 text-left pressable" style="${i > 0 ? 'border-top: 1px solid rgba(17,17,19,0.07);' : ''}">
+                <div class="w-11 h-11 rounded-[13px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(17,17,19,0.08);">
+                  <img src="${getExerciseImage(ex.id)}" alt="${escapeAttr(ex.name)}" loading="lazy" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
                 </div>
                 <div class="flex-1 min-w-0">
-                  <div class="text-[14.5px] font-medium truncate" style="color: var(--ink-1);">${ex.name}</div>
-                  <div class="text-[12px] tabular mt-0.5" style="color: var(--ink-2);">${item.sets} seturi · ${item.reps} rep · ${item.kg} kg</div>
+                  <div class="text-[14px] font-semibold truncate" style="color: #111113;">${ex.name}</div>
+                  <div class="text-[12px] tabular mt-0.5" style="color: #6B6B73;">${item.sets} seturi · ${item.reps} rep · ${item.kg} kg</div>
                 </div>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" style="color: var(--ink-3);"><path d="M9 18l6-6-6-6"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" style="color: #AEAEB5;"><path d="M9 18l6-6-6-6"/></svg>
               </button>
             `;
           }).join('')}
         </div>
+
+        <!-- Mini Meta Row (echoing reference Inspo | Date row) -->
+        <div class="grid grid-cols-2 items-center px-2 mb-5 mt-auto">
+          <div class="pr-3">
+            <div class="text-[11px] font-medium mb-2" style="color: #8E8E95;">Exerciții incluse</div>
+            <div class="flex items-center -space-x-2">
+              ${avatarItems.map(item => `
+                <div class="w-8 h-8 rounded-full overflow-hidden shrink-0" style="border: 2px solid #FBFBF9; background: #141418;">
+                  <img src="${getExerciseImage(item.exId)}" alt="" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 25%;" />
+                </div>
+              `).join('')}
+              ${extraCount > 0 ? `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10.5px] font-semibold shrink-0 tabular" style="background: #111113; color: #FFFFFF; border: 2px solid #FBFBF9;">+${extraCount}</div>` : ''}
+            </div>
+          </div>
+          <div class="pl-4" style="border-left: 1px solid rgba(17,17,19,0.1);">
+            <div class="text-[11px] font-medium mb-1" style="color: #8E8E95;">Durată estimată</div>
+            <div class="text-[17px] font-semibold tabular leading-tight" style="color: #111113;">~${r.duration} min</div>
+            <div class="text-[11.5px] tabular mt-0.5" style="color: #6B6B73;">${totalSets} seturi totale</div>
+          </div>
+        </div>
+
+        <!-- Dark Full-Width Swipe-to-Start Button -->
+        <div id="detailSlideStart" class="slide-start-track" style="height: 58px; background: #111113; border: none; box-shadow: 0 12px 26px rgba(17,17,19,0.22);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="slide-start-fill" id="detailSlideFill" style="background: linear-gradient(90deg, rgba(230,217,197,0.22), rgba(230,217,197,0.42));"></div>
+          <div class="slide-start-thumb" id="detailSlideThumb" style="width: 46px; height: 46px; left: 6px; top: 6px; background: #E6D9C5; color: #111113;">
+            <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+          </div>
+          <span class="slide-start-label pl-6" id="detailSlideLabel" style="color: #FFFFFF; font-weight: 600;">Glisează pentru a începe</span>
+          <div class="slide-start-chevrons" id="detailSlideChevrons" style="color: rgba(255,255,255,0.68);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div>
+        <p class="text-[11px] text-center mt-3 leading-snug" style="color: #8E8E95;">Glisează până în capăt pentru a activa antrenamentul și cronometrul.</p>
       </div>
     </div>
   `;
