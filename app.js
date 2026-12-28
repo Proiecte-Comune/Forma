@@ -725,7 +725,27 @@ function openWorkoutDetail(routineIndex) {
       </div>
 
       <!-- Overlapping Crisp White Rounded Sheet -->
-      <div class="relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-6" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
+      <div class="relative z-10 -mt-9 rounded-t-[36px] flex-1 flex flex-col px-4 pt-5" style="background: #FBFBF9; padding-bottom: calc(var(--safe-bottom) + 26px); box-shadow: 0 -10px 30px rgba(0,0,0,0.18);">
+        <!-- Mini Meta Row (top of white sheet, before exercises) -->
+        <div class="grid grid-cols-2 items-center px-2 pb-4 mb-4" style="border-bottom: 1px solid rgba(17,17,19,0.08);">
+          <div class="pr-3">
+            <div class="text-[11px] font-medium mb-2" style="color: #8E8E95;">Exerciții incluse</div>
+            <div class="flex items-center -space-x-2">
+              ${avatarItems.map(item => `
+                <div class="w-8 h-8 rounded-full overflow-hidden shrink-0" style="border: 2px solid #FBFBF9; background: #141418;">
+                  <img src="${getExerciseImage(item.exId)}" alt="" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 25%;" />
+                </div>
+              `).join('')}
+              ${extraCount > 0 ? `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10.5px] font-semibold shrink-0 tabular" style="background: #111113; color: #FFFFFF; border: 2px solid #FBFBF9;">+${extraCount}</div>` : ''}
+            </div>
+          </div>
+          <div class="pl-4" style="border-left: 1px solid rgba(17,17,19,0.1);">
+            <div class="text-[11px] font-medium mb-1" style="color: #8E8E95;">Durată estimată</div>
+            <div class="text-[17px] font-semibold tabular leading-tight" style="color: #111113;">~${r.duration} min</div>
+            <div class="text-[11.5px] tabular mt-0.5" style="color: #6B6B73;">${totalSets} seturi totale</div>
+          </div>
+        </div>
+
         <!-- Exercises List on White Card -->
         <div class="flex items-center justify-between mb-2.5 px-1.5">
           <h3 class="text-[16px] font-semibold tracking-tight" style="color: #111113;">Exerciții</h3>
@@ -750,28 +770,8 @@ function openWorkoutDetail(routineIndex) {
           }).join('')}
         </div>
 
-        <!-- Mini Meta Row (echoing reference Inspo | Date row) -->
-        <div class="grid grid-cols-2 items-center px-2 mb-5 mt-auto">
-          <div class="pr-3">
-            <div class="text-[11px] font-medium mb-2" style="color: #8E8E95;">Exerciții incluse</div>
-            <div class="flex items-center -space-x-2">
-              ${avatarItems.map(item => `
-                <div class="w-8 h-8 rounded-full overflow-hidden shrink-0" style="border: 2px solid #FBFBF9; background: #141418;">
-                  <img src="${getExerciseImage(item.exId)}" alt="" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 25%;" />
-                </div>
-              `).join('')}
-              ${extraCount > 0 ? `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10.5px] font-semibold shrink-0 tabular" style="background: #111113; color: #FFFFFF; border: 2px solid #FBFBF9;">+${extraCount}</div>` : ''}
-            </div>
-          </div>
-          <div class="pl-4" style="border-left: 1px solid rgba(17,17,19,0.1);">
-            <div class="text-[11px] font-medium mb-1" style="color: #8E8E95;">Durată estimată</div>
-            <div class="text-[17px] font-semibold tabular leading-tight" style="color: #111113;">~${r.duration} min</div>
-            <div class="text-[11.5px] tabular mt-0.5" style="color: #6B6B73;">${totalSets} seturi totale</div>
-          </div>
-        </div>
-
         <!-- Full-Width Swipe-to-Start Button (matching home page slider colors) -->
-        <div id="detailSlideStart" class="slide-start-track" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="detailSlideStart" class="slide-start-track mt-auto" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="slide-start-fill" id="detailSlideFill"></div>
           <div class="slide-start-thumb" id="detailSlideThumb" style="width: 46px; height: 46px; left: 6px; top: 5px;">
             <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
@@ -782,7 +782,6 @@ function openWorkoutDetail(routineIndex) {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
           </div>
         </div>
-        <p class="text-[11px] text-center mt-3 leading-snug" style="color: #8E8E95;">Glisează până în capăt pentru a activa antrenamentul și cronometrul.</p>
       </div>
     </div>
   `;
