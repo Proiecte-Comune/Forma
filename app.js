@@ -746,13 +746,26 @@ function openWorkoutDetail(routineIndex) {
           </div>
         </div>
 
+        <!-- Full-Width Swipe-to-Start Button (below meta row, before exercises) -->
+        <div id="detailSlideStart" class="slide-start-track mb-5" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="slide-start-fill" id="detailSlideFill"></div>
+          <div class="slide-start-thumb" id="detailSlideThumb" style="width: 46px; height: 46px; left: 6px; top: 5px;">
+            <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+          </div>
+          <span class="slide-start-label pl-6" id="detailSlideLabel">Glisează pentru a începe</span>
+          <div class="slide-start-chevrons" id="detailSlideChevrons" style="color: var(--ink-2);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div>
+
         <!-- Exercises List on White Card -->
         <div class="flex items-center justify-between mb-2.5 px-1.5">
           <h3 class="text-[16px] font-semibold tracking-tight" style="color: #111113;">Exerciții</h3>
           <button onclick="openEditRoutineSheet('${r.id}')" class="text-[12.5px] font-medium pressable" style="color: #706B60;">Editează</button>
         </div>
 
-        <div class="rounded-[24px] overflow-hidden mb-5" style="background: #FFFFFF; border: 1px solid rgba(17,17,19,0.07); box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
+        <div class="rounded-[24px] overflow-hidden" style="background: #FFFFFF; border: 1px solid rgba(17,17,19,0.07); box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
           ${r.exercises.map((item, i) => {
             const ex = getEx(item.exId);
             return `
@@ -768,19 +781,6 @@ function openWorkoutDetail(routineIndex) {
               </button>
             `;
           }).join('')}
-        </div>
-
-        <!-- Full-Width Swipe-to-Start Button (matching home page slider colors) -->
-        <div id="detailSlideStart" class="slide-start-track mt-auto" style="height: 58px; background: rgba(20,20,24,0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div class="slide-start-fill" id="detailSlideFill"></div>
-          <div class="slide-start-thumb" id="detailSlideThumb" style="width: 46px; height: 46px; left: 6px; top: 5px;">
-            <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
-          </div>
-          <span class="slide-start-label pl-6" id="detailSlideLabel">Glisează pentru a începe</span>
-          <div class="slide-start-chevrons" id="detailSlideChevrons" style="color: var(--ink-2);">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-          </div>
         </div>
       </div>
     </div>
