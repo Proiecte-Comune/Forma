@@ -2174,8 +2174,35 @@ function openWorkoutSummarySheet(summary) {
 }
 
 function openSettingsSheet() {
+  const swReady = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+  const offlineLabel = !navigator.onLine
+    ? 'Mod offline activ'
+    : swReady
+      ? 'Offline pregătit'
+      : 'Se pregătește offline…';
+  const persistLabel = formaStoragePersisted === true ? 'Persistentă' : 'Locală (automată)';
+
   openSheet(`
     <h3 class="text-lg font-semibold mb-4" style="color: var(--ink-1);">Setări</h3>
+    <div class="rounded-[22px] overflow-hidden mb-3" style="background: var(--surface-2);">
+      <div class="px-4 py-3.5 flex items-center justify-between">
+        <span class="text-sm" style="color: var(--ink-1);">Mod offline (PWA)</span>
+        <span class="text-xs font-medium" style="color: var(--sand);">${offlineLabel}</span>
+      </div>
+      <div class="px-4 py-3.5 flex items-center justify-between" style="border-top: 1px solid var(--hairline-strong);">
+        <span class="text-sm" style="color: var(--ink-1);">Salvare date</span>
+        <span class="text-xs font-medium" style="color: var(--ink-2);">${persistLabel}</span>
+      </div>
+      <button onclick="exportFormaBackup()" class="w-full px-4 py-3.5 flex items-center justify-between text-left pressable" style="border-top: 1px solid var(--hairline-strong);">
+        <span class="text-sm" style="color: var(--ink-1);">Exportă backup (JSON)</span>
+        <span style="color: var(--titanium);">↓</span>
+      </button>
+      <label class="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer pressable" style="border-top: 1px solid var(--hairline-strong);">
+        <span class="text-sm" style="color: var(--ink-1);">Importă backup (JSON)</span>
+        <span style="color: var(--titanium);">↑</span>
+        <input type="file" accept="application/json,.json" class="hidden" onchange="importFormaBackup(event)" />
+      </label>
+    </div>
     <div class="rounded-[22px] overflow-hidden mb-5" style="background: var(--surface-2);">
       <button onclick="toggleDemoState(); closeSheet();" class="w-full px-4 py-3.5 flex items-center justify-between text-left">
         <span class="text-sm" style="color: var(--ink-1);">${state.emptyMode ? 'Încarcă date demo' : 'Simulează „Ziua 0”'}</span>
@@ -2218,5 +2245,23 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 });
+
+// Auto-save whenever user switches apps or leaves the page (iOS Safari safe)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveState();
+});
+window.addEventListener('pagehide', () => saveState());
+window.addEventListener('online', () => showToast('Conexiune restabilită'));
+window.addEventListener('offline', () => showToast('Mod offline activ'));
+
+// Register Service Worker & request persistent storage for true offline PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
+  });
+}
+if (typeof requestPersistentStorage === 'function') {
+  requestPersistentStorage();
+}
 
 render();

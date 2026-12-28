@@ -153,12 +153,20 @@ function createDefaultState() {
   };
 }
 
+let formaStoragePersisted = null;
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
-    return { ...createDefaultState(), ...parsed, live: null };
+    const merged = { ...createDefaultState(), ...parsed };
+    if (merged.live && Array.isArray(merged.live.exercises) && merged.live.exercises.length) {
+      merged.live = { ...merged.live, minimized: true, paused: true };
+    } else {
+      merged.live = null;
+    }
+    return merged;
   } catch {
     return createDefaultState();
   }
@@ -166,9 +174,67 @@ function loadState() {
 
 function saveState() {
   try {
-    const toSave = { ...state, live: null };
+    const toSave = { ...state, lastSavedAt: Date.now() };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
   } catch {
     // Ignore storage quota errors silently
   }
+}
+
+async function requestPersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persisted) {
+      formaStoragePersisted = await navigator.storage.persisted();
+    }
+    if (!formaStoragePersisted && navigator.storage && navigator.storage.persist) {
+      formaStoragePersisted = await navigator.storage.persist();
+    }
+  } catch {
+    // Ignore unsupported persistence APIs
+  }
+}
+
+function exportFormaBackup() {
+  try {
+    saveState();
+    const payload = localStorage.getItem(STORAGE_KEY) || JSON.stringify(state);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `forma-backup-${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (typeof showToast === 'function') showToast('Backup salvat');
+  } catch {
+    if (typeof showToast === 'function') showToast('Nu s-a putut exporta');
+  }
+}
+
+function importFormaBackup(event) {
+  const file = event && event.target && event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || '{}'));
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.routines) || !Array.isArray(parsed.exercises)) {
+        throw new Error('Invalid backup');
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      state = loadState();
+      saveState();
+      if (typeof closeSheet === 'function') closeSheet();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Backup restaurat');
+    } catch {
+      if (typeof showToast === 'function') showToast('Fișier backup invalid');
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
 }
