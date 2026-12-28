@@ -1472,6 +1472,58 @@ function openSheet(html) {
 
 function closeSheet() { document.getElementById('sheetContainer').classList.add('hidden'); }
 
+function openStartWorkoutPickerSheet() {
+  const resumeBanner = state.live ? `
+    <button onclick="closeSheet(); resumeLiveWorkout();" class="w-full p-3.5 rounded-[22px] flex items-center justify-between text-left pressable mb-3" style="background: rgba(230,217,197,0.14); border: 1px solid rgba(230,217,197,0.34);">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background: var(--sand); color: var(--sand-text);">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[11px] uppercase tracking-[0.12em] font-semibold" style="color: var(--sand);">Sesiune activă</div>
+          <div class="text-[14px] font-semibold truncate" style="color: var(--ink-1);">${state.live.routineName || 'Antrenament în curs'}</div>
+        </div>
+      </div>
+      <span class="text-xs font-semibold shrink-0 ml-2 px-3 py-1 rounded-full" style="background: var(--sand); color: var(--sand-text);">Continuă</span>
+    </button>
+  ` : '';
+
+  const listHTML = state.routines.map((r, idx) => {
+    const heroExId = r.exercises[0] ? r.exercises[0].exId : 'bench';
+    const imgSrc = getExerciseImage(heroExId);
+    const totalSets = r.exercises.reduce((acc, item) => acc + (parseInt(item.sets, 10) || 0), 0);
+    return `
+      <button onclick="closeSheet(); state.selectedSplitIndex=${idx}; saveState(); launchLiveWorkoutWithAnim(${idx});" class="w-full p-3 rounded-[22px] flex items-center gap-3.5 text-left pressable card-instrument">
+        <div class="w-14 h-14 rounded-[16px] shrink-0 overflow-hidden" style="background: #141418; border: 1px solid rgba(255,255,255,0.1);">
+          <img src="${imgSrc}" alt="${escapeAttr(r.name)}" onerror="this.onerror=null; this.src='assets/hero-upper.jpg';" class="w-full h-full object-cover" style="object-position: 50% 28%;" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[10.5px] uppercase tracking-[0.1em] font-medium mb-0.5" style="color: var(--sand);">${r.tag}</div>
+          <div class="text-[14.5px] font-semibold truncate" style="color: var(--ink-1);">${r.name}</div>
+          <div class="text-[11.5px] tabular mt-0.5" style="color: var(--ink-3);">${r.exercises.length} exerciții · ~${r.duration} min · ${totalSets} seturi</div>
+        </div>
+        <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style="background: var(--sand-dim); color: var(--sand);">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  openSheet(`
+    <div class="flex items-start justify-between mb-4">
+      <div class="pr-3">
+        <div class="text-[11px] uppercase tracking-[0.12em] mb-1" style="color: var(--ink-3);">Start rapid</div>
+        <h3 class="text-xl font-semibold tracking-tight" style="color: var(--ink-1);">Alege antrenamentul</h3>
+      </div>
+      <button onclick="closeSheet()" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 pressable" style="background: var(--surface-3); color: var(--ink-2);" aria-label="Închide">✕</button>
+    </div>
+    ${resumeBanner}
+    <div class="space-y-2.5 mb-2">
+      ${listHTML}
+    </div>
+  `);
+}
+
 function openExercisePreviewSheet(exId) {
   const ex = getEx(exId);
   const imgSrc = getExerciseImage(ex.id);
