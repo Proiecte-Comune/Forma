@@ -248,20 +248,30 @@ function render() {
   updateMiniLiveBar();
 }
 
-function initHomeSlideToStart() {
-  const track = document.getElementById('homeSlideStart');
-  const thumb = document.getElementById('homeSlideThumb');
-  const fill = document.getElementById('homeSlideFill');
-  const label = document.getElementById('homeSlideLabel');
-  const chevrons = document.getElementById('homeSlideChevrons');
-  const icon = document.getElementById('homeSlideIcon');
+function launchLiveWorkoutWithAnim(routineIndex) {
+  const ov = document.getElementById('liveOverlay');
+  if (ov) {
+    ov.classList.remove('live-launch-anim');
+    void ov.offsetWidth;
+    ov.classList.add('live-launch-anim');
+  }
+  openLiveWorkout(routineIndex);
+}
+
+function initSlideToStart(prefix, onLaunch, pad = 6) {
+  const track = document.getElementById(`${prefix}Start`);
+  const thumb = document.getElementById(`${prefix}Thumb`);
+  const fill = document.getElementById(`${prefix}Fill`);
+  const label = document.getElementById(`${prefix}Label`);
+  const chevrons = document.getElementById(`${prefix}Chevrons`);
+  const icon = document.getElementById(`${prefix}Icon`);
   if (!track || !thumb || !fill || !label) return;
 
   let dragging = false;
   let completed = false;
   let startX = 0;
   let currentX = 0;
-  const pad = 6;
+  const threshold = 0.96;
 
   function getMaxX() {
     return Math.max(0, track.clientWidth - thumb.offsetWidth - pad * 2);
@@ -302,13 +312,7 @@ function initHomeSlideToStart() {
       icon.innerHTML = '<path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
     }
     setTimeout(() => {
-      const ov = document.getElementById('liveOverlay');
-      if (ov) {
-        ov.classList.remove('live-launch-anim');
-        void ov.offsetWidth;
-        ov.classList.add('live-launch-anim');
-      }
-      openLiveWorkout(state.selectedSplitIndex);
+      onLaunch();
       setTimeout(resetSlider, 320);
     }, 170);
   }
@@ -328,7 +332,7 @@ function initHomeSlideToStart() {
     const nextX = e.clientX - startX;
     applyPos(nextX);
     const maxX = getMaxX();
-    if (maxX > 0 && currentX >= maxX * 0.78) {
+    if (maxX > 0 && currentX >= maxX * threshold) {
       launchWorkout();
     }
   });
@@ -338,7 +342,7 @@ function initHomeSlideToStart() {
     dragging = false;
     track.classList.remove('is-dragging');
     const maxX = getMaxX();
-    if (maxX > 0 && currentX >= maxX * 0.78) {
+    if (maxX > 0 && currentX >= maxX * threshold) {
       launchWorkout();
     } else {
       applyPos(0);
@@ -347,6 +351,10 @@ function initHomeSlideToStart() {
 
   track.addEventListener('pointerup', endDrag);
   track.addEventListener('pointercancel', endDrag);
+}
+
+function initHomeSlideToStart() {
+  initSlideToStart('homeSlide', () => launchLiveWorkoutWithAnim(state.selectedSplitIndex), 5);
 }
 
 // =========================================================
@@ -710,10 +718,17 @@ function openWorkoutDetail(routineIndex) {
       </div>
 
       <div class="px-5 pt-1 pb-6">
-        <button onclick="closeWorkoutDetail(); openLiveWorkout(${state.selectedSplitIndex})" class="w-full h-[54px] rounded-full text-[15px] font-semibold flex items-center justify-center gap-2.5 pressable" style="background: var(--sand); color: var(--sand-text); box-shadow: 0 10px 28px rgba(0,0,0,0.45);">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
-          Începe antrenamentul
-        </button>
+        <div id="detailSlideStart" class="slide-start-track" style="height: 56px; background: rgba(20,20,24,0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 28px rgba(0,0,0,0.45);" role="slider" aria-label="Glisează până în capăt pentru a începe antrenamentul" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="slide-start-fill" id="detailSlideFill"></div>
+          <div class="slide-start-thumb" id="detailSlideThumb">
+            <svg id="detailSlideIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8L7 4z"/></svg>
+          </div>
+          <span class="slide-start-label pl-6" id="detailSlideLabel">Glisează pentru a începe</span>
+          <div class="slide-start-chevrons" id="detailSlideChevrons" style="color: var(--ink-2);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div>
       </div>
 
       <div class="px-5">
@@ -742,6 +757,10 @@ function openWorkoutDetail(routineIndex) {
     </div>
   `;
   ov.classList.remove('hidden');
+  initSlideToStart('detailSlide', () => {
+    closeWorkoutDetail();
+    launchLiveWorkoutWithAnim(state.selectedSplitIndex);
+  }, 6);
 }
 
 function closeWorkoutDetail() {
